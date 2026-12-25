@@ -50,18 +50,20 @@
   <!-- Prism Scroll Progress Indicator -->
   <div class="scroll-progress" aria-hidden="true"></div>
 
-  <!-- Fullscreen Logo-Themed Cinematic Hero (100svh across all devices) -->
+  <!-- Fullscreen Pure-White Cinema Hero (100svh across all devices) -->
   <div class="hero-shell">
-    <div class="hero-aurora" aria-hidden="true">
-      <span class="aurora-orb orb-violet"></span>
-      <span class="aurora-orb orb-magenta"></span>
-      <span class="aurora-orb orb-cyan"></span>
-      <span class="aurora-orb orb-gold"></span>
+    <!-- Subtle Infinite Studio Cyclorama Grid (Pure White) -->
+    <div class="hero-studio-grid" aria-hidden="true"></div>
+    <div class="hero-guides" aria-hidden="true">
+      <span class="guide-line guide-h-top"></span>
+      <span class="guide-line guide-h-bot"></span>
+      <span class="guide-line guide-v-left"></span>
+      <span class="guide-line guide-v-right"></span>
     </div>
 
     <header class="site-header compact">
       <a class="brand" href="./" aria-label="Imagenid Home">
-        <img src="./assets/logo.png" alt="Imagenid logo" width="32" height="32">
+        <img src="./assets/logo.png" alt="Imagenid logo" width="30" height="30">
         <span>Imagenid</span>
       </a>
 
@@ -76,7 +78,7 @@
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>
           GitHub
         </a>
-        <a class="btn btn-prism" href="https://github.com/narotechindia-code/Imagenid/releases/latest/download/Imagenid-Setup.exe">
+        <a class="btn btn-dark" href="https://github.com/narotechindia-code/Imagenid/releases/latest/download/Imagenid-Setup.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
           Download
         </a>
@@ -90,15 +92,28 @@
           <a class="nav-link" href="#preview">Preview</a>
           <a class="nav-link" href="#features">Features</a>
           <a class="nav-link" href="#download">Download</a>
-          <a class="btn btn-prism" href="https://github.com/narotechindia-code/Imagenid/releases/latest/download/Imagenid-Setup.exe">Download for Windows</a>
+          <a class="btn btn-dark" href="https://github.com/narotechindia-code/Imagenid/releases/latest/download/Imagenid-Setup.exe">Download for Windows</a>
           <a class="btn btn-outline-dark" href="https://github.com/narotechindia-code/Imagenid" target="_blank" rel="noopener noreferrer">View on GitHub</a>
         </div>
       </details>
     </header>
 
     <section class="hero-content" aria-label="Imagenid hero">
-      <h1 class="hero-wordmark">Imagenid</h1>
-      <p class="hero-sub">Free desktop graphics studio for posters, thumbnails, logos, and bold 3D typography on Windows 11.</p>
+      <div class="hero-emblem" aria-hidden="true">
+        <img src="./assets/logo.png" alt="" width="56" height="56">
+      </div>
+
+      <div class="hero-artboard">
+        <span class="art-handle h-tl" aria-hidden="true"></span>
+        <span class="art-handle h-tr" aria-hidden="true"></span>
+        <span class="art-handle h-bl" aria-hidden="true"></span>
+        <span class="art-handle h-br" aria-hidden="true"></span>
+        <h1 class="hero-wordmark">Imagenid</h1>
+        <span class="art-tag" aria-hidden="true">Studio &middot; 100%</span>
+      </div>
+
+      <p class="hero-sub">A precision Windows 11 studio for posters, logos, layered compositions, and bold 3D typography.</p>
+
       <div class="hero-cta-row">
         <a class="btn btn-dark btn-lg" href="https://github.com/narotechindia-code/Imagenid/releases/latest/download/Imagenid-Setup.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
@@ -108,44 +123,22 @@
           Portable ZIP
         </a>
       </div>
-      <a class="scroll-cue" href="#preview" aria-label="Scroll to preview">
-        <span class="scroll-cue-track"><span class="scroll-cue-dot"></span></span>
-        <span>Explore</span>
-      </a>
     </section>
 
-    <!-- Architectural 3D Horizon Stage (Replaces Screenshot Deck) -->
-    <div class="hero-horizon" aria-label="Imagenid creative studio preview">
-      <div class="horizon-grid" aria-hidden="true"></div>
-
-      <div class="horizon-atoms">
-        <a class="horizon-atom atom-palette" href="#features" aria-label="Explore color gradients">
-          <span class="atom-label">Prism Palette</span>
-          <span class="swatch-row">
-            <span class="swatch" style="--sw:#0073F9"></span>
-            <span class="swatch" style="--sw:#00AFFB"></span>
-            <span class="swatch" style="--sw:#8A12FB"></span>
-            <span class="swatch" style="--sw:#E30265"></span>
-            <span class="swatch" style="--sw:#FC7302"></span>
-            <span class="swatch" style="--sw:#FACC02"></span>
-          </span>
-        </a>
-
-        <a class="horizon-atom atom-monolith" href="#preview" aria-label="Jump to exploded 3D layer showcase">
-          <span class="handle-stem" aria-hidden="true"><span class="handle-rot"></span></span>
-          <span class="bbox-corner c-tl" aria-hidden="true"></span>
-          <span class="bbox-corner c-tr" aria-hidden="true"></span>
-          <span class="bbox-corner c-bl" aria-hidden="true"></span>
-          <span class="bbox-corner c-br" aria-hidden="true"></span>
-          <span class="monolith-glyph">3D</span>
-          <span class="monolith-sub">Aa &middot; Layers &middot; Vector</span>
-        </a>
-
-        <a class="horizon-atom atom-layers" href="#preview" aria-label="Explore editable layers">
-          <span class="atom-label">Live Stack</span>
-          <span class="mini-layer l1"><i></i>3D Title</span>
-          <span class="mini-layer l2"><i></i>Prism Glow</span>
-          <span class="mini-layer l3"><i></i>Vector Star</span>
+    <!-- Razor-Sharp Prism Refraction Baseline -->
+    <div class="hero-floor" aria-label="Imagenid studio highlights">
+      <div class="floor-beam" aria-hidden="true"></div>
+      <div class="floor-meta">
+        <span>3D Typography</span>
+        <span class="meta-sep"></span>
+        <span>27 Vector Shapes</span>
+        <span class="meta-sep"></span>
+        <span>Multi-Tab Canvas</span>
+        <span class="meta-sep"></span>
+        <span>4K Export</span>
+        <a class="floor-scroll" href="#preview" aria-label="Scroll to interactive layer preview">
+          <span>Scroll</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m18 13-6 6-6-6"/></svg>
         </a>
       </div>
     </div>
