@@ -625,7 +625,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   border-bottom: none;
   box-shadow: 0 -20px 56px rgba(0, 8, 36, 0.56);
   flex-shrink: 0;
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.38s ease;
+  transition: translate 0.38s cubic-bezier(0.22, 1, 0.36, 1), scale 0.38s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.38s ease;
 }
 
 .deck-card img {
@@ -637,7 +637,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
 }
 
 .deck-card:hover {
-  transform: translateY(-16px) scale(1.02);
+  translate: 0 -16px;
+  scale: 1.02;
   border-color: rgba(255, 255, 255, 0.85);
   box-shadow: 0 -24px 66px rgba(0, 175, 251, 0.3);
   z-index: 5;
@@ -820,15 +821,37 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   opacity: 1;
 }
 
-/* ===== Infinite Hover-Pausing Prism Capability Marquee ===== */
-.prism-marquee {
+/* ===== Opposing Dual-Axis Kinetic Capability Ribbon ===== */
+.ribbon-stage {
   width: 100%;
   overflow: hidden;
   background: var(--navy-void);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 1.05rem 0;
+  padding: 2.2rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
   position: relative;
+}
+
+.prism-marquee {
+  width: 104%;
+  margin-left: -2%;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.03);
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  padding: 0.95rem 0;
+  position: relative;
+}
+
+.marquee-tilt-a {
+  transform: rotate(-1.4deg);
+}
+
+.marquee-tilt-b {
+  transform: rotate(1.1deg);
+  background: linear-gradient(90deg, rgba(138, 18, 251, 0.14), rgba(227, 2, 101, 0.14), rgba(252, 163, 2, 0.12), rgba(0, 175, 251, 0.14));
+  padding: 0.72rem 0;
 }
 
 .prism-marquee::before,
@@ -837,7 +860,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 84px;
+  width: 96px;
   z-index: 2;
   pointer-events: none;
 }
@@ -857,11 +880,34 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   width: max-content;
   gap: 0.9rem;
   padding-left: 0.9rem;
+  align-items: center;
+}
+
+.track-forward {
   animation: marqueeGlide 28s linear infinite;
+}
+
+.track-reverse {
+  animation: marqueeGlideRev 32s linear infinite;
 }
 
 .prism-marquee:hover .marquee-track {
   animation-play-state: paused;
+}
+
+.accent-word {
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: rgba(255, 255, 255, 0.88);
+  white-space: nowrap;
+  padding: 0 0.4rem;
+}
+
+.accent-dot {
+  color: var(--yellow);
+  font-size: 1rem;
+  line-height: 1;
 }
 
 .marquee-pill {
@@ -935,6 +981,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: clamp(1rem, 1.8vw, 1.5rem);
+  perspective: 1600px;
 }
 
 .bento-card {
@@ -945,11 +992,11 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   flex-direction: column;
   justify-content: space-between;
   min-width: 0;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+  transition: translate 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
 }
 
 .bento-card:hover {
-  transform: translateY(-6px);
+  translate: 0 -7px;
 }
 
 .span-7 { grid-column: span 7; }
@@ -1164,15 +1211,32 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   margin-top: 3px;
 }
 
-/* ===== Closing Logo-Themed Prism Download Band ===== */
+/* ===== Closing Logo-Themed Prism Portal Download Band ===== */
 .download-band {
   position: relative;
   width: 100%;
-  padding: clamp(4.8rem, 9.5vh, 7.5rem) clamp(1.25rem, 4vw, 4rem);
+  padding: clamp(5.2rem, 10vh, 8.2rem) clamp(1.25rem, 4vw, 4rem);
   text-align: center;
   background: linear-gradient(180deg, var(--navy-void) 0%, #03154b 65%, #020a24 100%);
   color: #ffffff;
   overflow: hidden;
+}
+
+.download-portal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(520px, 92vw);
+  height: min(520px, 92vw);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.portal-rings {
+  width: 100%;
+  height: 100%;
+  animation: spinSlow 24s linear infinite;
 }
 
 .download-band-glow {
@@ -1386,33 +1450,288 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   to   { transform: translateX(-50%); }
 }
 
+@keyframes marqueeGlideRev {
+  from { transform: translateX(-50%); }
+  to   { transform: translateX(0); }
+}
+
 @keyframes progressGrow {
   from { transform: scaleX(0); }
   to   { transform: scaleX(1); }
 }
 
-@keyframes stageTiltIn {
-  from { opacity: 0.45; transform: rotateX(10deg) translateY(36px) scale(0.94); }
-  to   { opacity: 1; transform: rotateX(0deg) translateY(0) scale(1); }
+/* ===== Optical Prism Scroll Choreography (Unique Entry + Hold + Exit) ===== */
+
+/* Hero exit: wordmark zooms deep back, deck fans outward like theater doors */
+@keyframes heroContentExit {
+  0%, 45% { opacity: 1; transform: translateY(0) scale(1); }
+  100%    { opacity: 0; transform: translateY(-76px) scale(1.16); }
 }
 
-@keyframes cardLiftIn {
-  from { opacity: 0.15; transform: translateY(38px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes deckFanFarLeft {
+  0%, 38% { transform: translate(0, 0) rotateZ(0deg); opacity: 1; }
+  100%    { transform: translate(-120px, 24px) rotateZ(-14deg); opacity: 0.25; }
 }
 
-/* ===== Cinematic Scroll-Driven Reveals ===== */
+@keyframes deckFanLeft {
+  0%, 38% { transform: translate(0, 0) rotateZ(0deg); opacity: 1; }
+  100%    { transform: translate(-64px, -14px) rotateZ(-6deg); opacity: 0.45; }
+}
+
+@keyframes deckFanCenter {
+  0%, 38% { transform: translateY(0) scale(1); opacity: 1; }
+  100%    { transform: translateY(-54px) scale(1.07); opacity: 0.5; }
+}
+
+@keyframes deckFanRight {
+  0%, 38% { transform: translate(0, 0) rotateZ(0deg); opacity: 1; }
+  100%    { transform: translate(64px, -14px) rotateZ(6deg); opacity: 0.45; }
+}
+
+@keyframes deckFanFarRight {
+  0%, 38% { transform: translate(0, 0) rotateZ(0deg); opacity: 1; }
+  100%    { transform: translate(120px, 24px) rotateZ(14deg); opacity: 0.25; }
+}
+
+/* Stage shutter iris open -> flat crystal -> slide exit */
+@keyframes stageShutterArc {
+  0%   {
+    opacity: 0.25;
+    clip-path: inset(16% 18% 16% 18% round 54px);
+    transform: rotateX(22deg) translateY(72px) scale(0.84);
+  }
+  28%  {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0% round 22px);
+    transform: rotateX(0deg) translateY(0) scale(1);
+  }
+  74%  {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0% round 22px);
+    transform: rotateX(0deg) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0.22;
+    clip-path: inset(10% 10% 0% 10% round 40px);
+    transform: rotateX(-16deg) translateY(-52px) scale(0.88);
+  }
+}
+
+/* Heading kinetic mask reveal + upward exit */
+@keyframes headingCurtainArc {
+  0%   { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(36px); }
+  22%  { opacity: 1; clip-path: inset(0 0 0% 0); transform: translateY(0); }
+  78%  { opacity: 1; clip-path: inset(0 0 0% 0); transform: translateY(0); }
+  100% { opacity: 0.15; clip-path: inset(100% 0 0 0); transform: translateY(-28px); }
+}
+
+/* Bento Card 1: 3D Hinged Folio Left */
+@keyframes folioLeftArc {
+  0%   { opacity: 0.12; transform: rotateY(-22deg) translateX(-72px) translateY(44px) scale(0.9); }
+  24%  { opacity: 1; transform: rotateY(0deg) translateX(0) translateY(0) scale(1); }
+  76%  { opacity: 1; transform: rotateY(0deg) translateX(0) translateY(0) scale(1); }
+  100% { opacity: 0.15; transform: rotateY(18deg) translateX(-52px) translateY(-38px) scale(0.92); }
+}
+
+/* Bento Card 2: Angled Prism Wipe */
+@keyframes prismWipeArc {
+  0%   {
+    opacity: 0.18;
+    clip-path: polygon(0 24%, 100% 0%, 100% 96%, 0% 100%);
+    transform: translateY(58px) rotateZ(4deg) scale(0.9);
+  }
+  26%  {
+    opacity: 1;
+    clip-path: polygon(0 0%, 100% 0%, 100% 100%, 0% 100%);
+    transform: translateY(0) rotateZ(0deg) scale(1);
+  }
+  76%  {
+    opacity: 1;
+    clip-path: polygon(0 0%, 100% 0%, 100% 100%, 0% 100%);
+    transform: translateY(0) rotateZ(0deg) scale(1);
+  }
+  100% {
+    opacity: 0.18;
+    clip-path: polygon(0 0%, 100% 16%, 100% 100%, 0% 84%);
+    transform: translateY(-48px) rotateZ(-3.5deg) scale(0.92);
+  }
+}
+
+/* Bento Card 3: Solar Spin-Tilt */
+@keyframes solarTiltArc {
+  0%   { opacity: 0.15; transform: rotateZ(-7deg) rotateX(18deg) translateX(-52px) scale(0.86); }
+  26%  { opacity: 1; transform: rotateZ(0deg) rotateX(0deg) translateX(0) scale(1); }
+  76%  { opacity: 1; transform: rotateZ(0deg) rotateX(0deg) translateX(0) scale(1); }
+  100% { opacity: 0.18; transform: rotateZ(5deg) rotateX(-14deg) translateX(-36px) scale(0.9); }
+}
+
+/* Bento Card 4: 3D Hinged Folio Right */
+@keyframes folioRightArc {
+  0%   { opacity: 0.12; transform: rotateY(22deg) translateX(72px) translateY(44px) scale(0.9); }
+  24%  { opacity: 1; transform: rotateY(0deg) translateX(0) translateY(0) scale(1); }
+  76%  { opacity: 1; transform: rotateY(0deg) translateX(0) translateY(0) scale(1); }
+  100% { opacity: 0.15; transform: rotateY(-18deg) translateX(52px) translateY(-38px) scale(0.92); }
+}
+
+/* Bento Card 5: Split Curtain Reveal & Parting Exit */
+@keyframes curtainFrameArc {
+  0%   { opacity: 0.2; transform: scale(0.9) translateY(48px); }
+  24%  { opacity: 1; transform: scale(1) translateY(0); }
+  78%  { opacity: 1; transform: scale(1) translateY(0); }
+  100% { opacity: 0.25; transform: scale(0.93) translateY(-36px); }
+}
+
+@keyframes curtainLeftArc {
+  0%   { opacity: 0.2; transform: translateX(-64px) rotateY(-14deg); }
+  28%  { opacity: 1; transform: translateX(0) rotateY(0deg); }
+  76%  { opacity: 1; transform: translateX(0) rotateY(0deg); }
+  100% { opacity: 0.25; transform: translateX(-48px) rotateY(10deg); }
+}
+
+@keyframes curtainRightArc {
+  0%   { opacity: 0.2; transform: translateX(64px) rotateY(14deg); }
+  28%  { opacity: 1; transform: translateX(0) rotateY(0deg); }
+  76%  { opacity: 1; transform: translateX(0) rotateY(0deg); }
+  100% { opacity: 0.25; transform: translateX(48px) rotateY(-10deg); }
+}
+
+/* Closing Portal Gate Expand */
+@keyframes portalRingExpand {
+  0%   { transform: translate(-50%, -50%) scale(0.55) rotate(-30deg); opacity: 0.2; }
+  45%  { transform: translate(-50%, -50%) scale(1.08) rotate(12deg); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(1.24) rotate(36deg); opacity: 0.7; }
+}
+
+@keyframes portalCopyRise {
+  0%   { opacity: 0; transform: translateY(56px) scale(0.92); }
+  36%  { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ribbonTiltScrubA {
+  0%   { transform: rotate(-2.2deg) translateX(3%); }
+  100% { transform: rotate(-0.8deg) translateX(-3%); }
+}
+
+@keyframes ribbonTiltScrubB {
+  0%   { transform: rotate(2deg) translateX(-3%); }
+  100% { transform: rotate(0.6deg) translateX(3%); }
+}
+
 @supports (animation-timeline: view()) {
-  .reveal-stage {
-    animation: stageTiltIn linear both;
-    animation-timeline: view();
-    animation-range: entry 0% cover 42%;
+  .hero-shell {
+    view-timeline-name: --hero;
+    view-timeline-axis: block;
   }
 
-  .reveal {
-    animation: cardLiftIn linear both;
+  .hero-content {
+    animation: heroContentExit linear both;
+    animation-timeline: --hero;
+    animation-range: exit 0% exit 96%;
+  }
+
+  .deck-edge:first-child {
+    animation: deckFanFarLeft linear both;
+    animation-timeline: --hero;
+    animation-range: exit 0% exit 100%;
+  }
+  .deck-gold {
+    animation: deckFanLeft linear both;
+    animation-timeline: --hero;
+    animation-range: exit 0% exit 100%;
+  }
+  .deck-center {
+    animation: deckFanCenter linear both;
+    animation-timeline: --hero;
+    animation-range: exit 0% exit 100%;
+  }
+  .deck-cyan {
+    animation: deckFanRight linear both;
+    animation-timeline: --hero;
+    animation-range: exit 0% exit 100%;
+  }
+  .deck-edge.right {
+    animation: deckFanFarRight linear both;
+    animation-timeline: --hero;
+    animation-range: exit 0% exit 100%;
+  }
+
+  .reveal-stage {
+    animation: stageShutterArc linear both;
     animation-timeline: view();
-    animation-range: entry 0% cover 24%;
+    animation-range: entry 0% exit 100%;
+  }
+
+  .marquee-tilt-a {
+    animation: ribbonTiltScrubA linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .marquee-tilt-b {
+    animation: ribbonTiltScrubB linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .cine-heading {
+    animation: headingCurtainArc linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .cine-folio-left {
+    animation: folioLeftArc linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .cine-prism-wipe {
+    animation: prismWipeArc linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .cine-solar-tilt {
+    animation: solarTiltArc linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .cine-folio-right {
+    animation: folioRightArc linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .cine-curtain {
+    animation: curtainFrameArc linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .cine-curtain-left {
+    animation: curtainLeftArc linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .cine-curtain-right {
+    animation: curtainRightArc linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .download-portal {
+    animation: portalRingExpand linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 70%;
+  }
+
+  .cine-portal-copy {
+    animation: portalCopyRise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 58%;
   }
 }
 
