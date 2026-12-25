@@ -16,11 +16,52 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <!-- Fullscreen Royal Hero (100svh across all devices) -->
+  <!-- Full-Screen Fluid Dual-Circle Trace Loading Screen (Pure CSS + SVG, Logo Theme) -->
+  <div class="preloader" aria-hidden="true">
+    <div class="preloader-aura"></div>
+    <div class="preloader-core">
+      <svg class="preloader-rings" viewBox="0 0 180 180" fill="none">
+        <defs>
+          <linearGradient id="traceOuter" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#8A12FB"/>
+            <stop offset="38%" stop-color="#E30265"/>
+            <stop offset="72%" stop-color="#FC7302"/>
+            <stop offset="100%" stop-color="#FACC02"/>
+          </linearGradient>
+          <linearGradient id="traceInner" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#00AFFB"/>
+            <stop offset="45%" stop-color="#0073F9"/>
+            <stop offset="78%" stop-color="#8A12FB"/>
+            <stop offset="100%" stop-color="#E30265"/>
+          </linearGradient>
+        </defs>
+        <circle class="ring-track" cx="90" cy="90" r="72" stroke-width="3"/>
+        <circle class="ring-track inner" cx="90" cy="90" r="56" stroke-width="2.5"/>
+        <circle class="ring-outer" cx="90" cy="90" r="72" stroke="url(#traceOuter)" stroke-width="4" stroke-linecap="round"/>
+        <circle class="ring-inner" cx="90" cy="90" r="56" stroke="url(#traceInner)" stroke-width="3.2" stroke-linecap="round"/>
+      </svg>
+      <div class="preloader-logo-wrap">
+        <img src="./assets/logo.png" alt="" width="64" height="64">
+      </div>
+    </div>
+    <span class="preloader-word">Imagenz</span>
+  </div>
+
+  <!-- Prism Scroll Progress Indicator -->
+  <div class="scroll-progress" aria-hidden="true"></div>
+
+  <!-- Fullscreen Logo-Themed Cinematic Hero (100svh across all devices) -->
   <div class="hero-shell">
+    <div class="hero-aurora" aria-hidden="true">
+      <span class="aurora-orb orb-violet"></span>
+      <span class="aurora-orb orb-magenta"></span>
+      <span class="aurora-orb orb-cyan"></span>
+      <span class="aurora-orb orb-gold"></span>
+    </div>
+
     <header class="site-header compact">
       <a class="brand" href="./" aria-label="Imagenz Home">
-        <img src="./assets/logo.png" alt="Imagenz logo" width="30" height="30">
+        <img src="./assets/logo.png" alt="Imagenz logo" width="32" height="32">
         <span>Imagenz</span>
       </a>
 
@@ -35,7 +76,7 @@
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>
           GitHub
         </a>
-        <a class="btn btn-white" href="https://github.com/narotechindia-code/Imagenz/releases/latest/download/Imagenz-Setup.exe">
+        <a class="btn btn-prism" href="https://github.com/narotechindia-code/Imagenz/releases/latest/download/Imagenz-Setup.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
           Download
         </a>
@@ -49,7 +90,7 @@
           <a class="nav-link" href="#preview">Preview</a>
           <a class="nav-link" href="#features">Features</a>
           <a class="nav-link" href="#download">Download</a>
-          <a class="btn btn-white" href="https://github.com/narotechindia-code/Imagenz/releases/latest/download/Imagenz-Setup.exe">Download for Windows</a>
+          <a class="btn btn-prism" href="https://github.com/narotechindia-code/Imagenz/releases/latest/download/Imagenz-Setup.exe">Download for Windows</a>
           <a class="btn btn-ghost-light" href="https://github.com/narotechindia-code/Imagenz" target="_blank" rel="noopener noreferrer">View on GitHub</a>
         </div>
       </details>
@@ -57,7 +98,7 @@
 
     <section class="hero-content" aria-label="Imagenz hero">
       <h1 class="hero-wordmark">Imagenz</h1>
-      <p class="hero-sub">Free desktop graphics app for posters, thumbnails, logos, and bold 3D typography on Windows 11.</p>
+      <p class="hero-sub">Free desktop graphics studio for posters, thumbnails, logos, and bold 3D typography on Windows 11.</p>
       <div class="hero-cta-row">
         <a class="btn btn-white btn-lg" href="https://github.com/narotechindia-code/Imagenz/releases/latest/download/Imagenz-Setup.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
@@ -67,19 +108,23 @@
           Portable ZIP
         </a>
       </div>
+      <a class="scroll-cue" href="#preview" aria-label="Scroll to preview">
+        <span class="scroll-cue-track"><span class="scroll-cue-dot"></span></span>
+        <span>Explore</span>
+      </a>
     </section>
 
-    <div class="hero-deck" aria-hidden="true">
-      <div class="deck-card deck-edge">
-        <img src="./assets/card-classic-canvas.png" alt="" width="1024" height="626">
-      </div>
-      <div class="deck-card deck-side orange">
-        <img src="./assets/card-poster.jpg" alt="" width="960" height="1200">
-      </div>
-      <div class="deck-card deck-center">
+    <div class="hero-deck" aria-label="Imagenz highlights">
+      <a class="deck-card deck-edge" href="#features" aria-label="Explore classic canvas">
+        <img src="./assets/card-classic-canvas.png" alt="Imagenz square canvas workspace" width="1024" height="626">
+      </a>
+      <a class="deck-card deck-side deck-gold" href="#features" aria-label="Explore launch poster">
+        <img src="./assets/card-poster.jpg" alt="Launch poster made inside Imagenz" width="960" height="1200">
+      </a>
+      <a class="deck-card deck-center" href="#features" aria-label="Explore core tools">
         <div class="deck-ui-row">
           <span class="deck-ui-left">
-            <span class="deck-ui-icon">
+            <span class="deck-ui-icon icon-violet">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M12 6v12"/></svg>
             </span>
             3D Text &amp; Effects
@@ -88,7 +133,7 @@
         </div>
         <div class="deck-ui-row">
           <span class="deck-ui-left">
-            <span class="deck-ui-icon">
+            <span class="deck-ui-icon icon-gold">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><polygon points="12 3 15 9 21 10 16.5 14.5 17.5 21 12 17.5 6.5 21 7.5 14.5 3 10 9 9 12 3"/></svg>
             </span>
             Vector Shapes
@@ -97,66 +142,90 @@
         </div>
         <div class="deck-ui-row">
           <span class="deck-ui-left">
-            <span class="deck-ui-icon">
+            <span class="deck-ui-icon icon-cyan">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5-8 4.5-8-4.5Z"/><path d="m4 12 8 4.5 8-4.5"/></svg>
             </span>
             Live AI Control
           </span>
           <span class="deck-ui-toggle"><span class="deck-ui-knob"></span></span>
         </div>
-      </div>
-      <div class="deck-card deck-side purple">
-        <img src="./assets/card-ai-canvas.png" alt="" width="1024" height="626">
-      </div>
-      <div class="deck-card deck-edge right">
-        <img src="./assets/hero-workspace.png" alt="" width="1480" height="900">
-      </div>
+      </a>
+      <a class="deck-card deck-side deck-cyan" href="#features" aria-label="Explore multi-tab editing">
+        <img src="./assets/card-ai-canvas.png" alt="Imagenz multi-tab editing canvas" width="1024" height="626">
+      </a>
+      <a class="deck-card deck-edge right" href="#preview" aria-label="View full workspace">
+        <img src="./assets/hero-workspace.png" alt="Imagenz full desktop workspace" width="1480" height="900">
+      </a>
     </div>
   </div>
 
   <main>
-    <!-- Overlapping Full-Width Workspace Stage -->
+    <!-- Overlapping Cinematic Workspace Stage with Scroll Perspective -->
     <section id="preview" class="stage-section" aria-label="Imagenz workspace preview">
-      <div class="stage-frame reveal">
-        <img src="./assets/hero-workspace.png" alt="Imagenz Windows 11 editor workspace with tabs, search bar, 3D poster canvas, and properties sidebar" width="1480" height="900">
+      <div class="stage-perspective">
+        <div class="stage-frame reveal-stage">
+          <img src="./assets/hero-workspace.png" alt="Imagenz Windows 11 editor workspace with tabs, search bar, 3D poster canvas, and properties sidebar" width="1480" height="900">
+          <div class="stage-glare" aria-hidden="true"></div>
+        </div>
       </div>
     </section>
 
-    <!-- Creative Asymmetric Bento Feature Showcase -->
+    <!-- Continuous Hover-Pausing Prism Capability Marquee -->
+    <div class="prism-marquee" aria-label="Imagenz capabilities">
+      <div class="marquee-track">
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 6h14M12 6v12"/></svg>3D Extruded Typography</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="12 3 15 9 21 10 16.5 14.5 17.5 21 12 17.5 6.5 21 7.5 14.5 3 10 9 9 12 3"/></svg>27 Vector Shapes</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 17l6-6 4 4 6-8"/></svg>Perspective Warp</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>Chroma-Key Removal</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>Multi-Tab Projects</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3l8 4.5-8 4.5-8-4.5Z"/><path d="m4 12 8 4.5 8-4.5"/></svg>Live AI Endpoint</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/></svg>PNG &middot; JPEG &middot; WebP</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 6h14M12 6v12"/></svg>3D Extruded Typography</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="12 3 15 9 21 10 16.5 14.5 17.5 21 12 17.5 6.5 21 7.5 14.5 3 10 9 9 12 3"/></svg>27 Vector Shapes</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 17l6-6 4 4 6-8"/></svg>Perspective Warp</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>Chroma-Key Removal</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>Multi-Tab Projects</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3l8 4.5-8 4.5-8-4.5Z"/><path d="m4 12 8 4.5 8-4.5"/></svg>Live AI Endpoint</span>
+        <span class="marquee-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/></svg>PNG &middot; JPEG &middot; WebP</span>
+      </div>
+    </div>
+
+    <!-- Creative Asymmetric Bento Feature Showcase (Hover-Scroll & Logo Prism Palette) -->
     <section id="features" class="bento-section" aria-label="Imagenz features">
       <div class="bento-heading reveal">
         <h2>Everything you need to make bold graphics.</h2>
-        <p>Built for fast desktop editing with clean controls, editable layers, and high-resolution exports.</p>
+        <p>Hover any preview to glide through the details. Every layer, effect, and tab stays crisp at export resolution.</p>
       </div>
 
       <div class="bento-grid">
         <!-- Row 1 Left: Top bar, Tabs & Search -->
-        <article class="bento-card bento-ink span-7 reveal">
+        <article class="bento-card bento-navy span-7 reveal">
           <div class="bento-copy">
             <h3>Search, tabs &amp; calm window chrome</h3>
             <p>Search web images from the top center, rename tabs inline, switch themes instantly, and keep every project open side by side.</p>
           </div>
-          <div class="bento-media">
+          <div class="bento-media hover-zoom">
             <img src="./assets/feature-topbar-neon.png" alt="Annotated screenshot highlighting native document tabs, centered image search bar, and top-right controls" width="1480" height="900" loading="lazy">
           </div>
         </article>
 
-        <!-- Row 1 Right: Real Launch Poster Artwork -->
-        <article class="bento-card bento-royal span-5 reveal">
+        <!-- Row 1 Right: Real Launch Poster Artwork (Smooth Scroll-on-Hover Pan) -->
+        <article class="bento-card bento-prism span-5 reveal">
           <div class="bento-copy">
             <h3>Posters ready for sharing</h3>
-            <p>Real 1080&times;1350 launch artwork composed entirely inside Imagenz with 3D depth, shapes, and neon curves.</p>
+            <p>Real 1080&times;1350 artwork composed inside Imagenz. Hover to scroll the full poster.</p>
           </div>
-          <div class="bento-media poster-pad">
-            <img src="./assets/card-poster.jpg" alt="Launch poster made inside Imagenz" width="960" height="1200" loading="lazy">
+          <div class="bento-media poster-viewport">
+            <img class="poster-scroll-img" src="./assets/card-poster.jpg" alt="Launch poster made inside Imagenz" width="960" height="1200" loading="lazy">
+            <span class="hover-hint">Hover to scroll</span>
           </div>
         </article>
 
-        <!-- Row 2 Left: Expressive Typography / Feature Block -->
-        <article class="bento-card bento-amber span-5 reveal">
+        <!-- Row 2 Left: Expressive Logo Gold/Orange Block -->
+        <article class="bento-card bento-solar span-5 reveal">
           <div>
             <div class="bento-stat-big">27</div>
-            <div class="bento-copy bento-amber-copy">
+            <div class="bento-copy bento-solar-copy">
               <h3>Vector shapes, 3D depth &amp; live brushes</h3>
               <p>From rounded cards and arrows to stars, ribbons, stickers, emojis, and smooth freehand strokes.</p>
             </div>
@@ -171,19 +240,19 @@
         </article>
 
         <!-- Row 2 Right: 3D Headlines & Shapes Screenshot -->
-        <article class="bento-card bento-white span-7 reveal">
+        <article class="bento-card bento-glacier span-7 reveal">
           <div class="bento-copy">
             <h3>3D headlines, shapes &amp; neon strokes</h3>
             <p>Every effect stays editable after saving and reopening, exporting crisp at custom resolution.</p>
           </div>
-          <div class="bento-media">
+          <div class="bento-media hover-zoom">
             <img src="./assets/feature-3d-neon.png" alt="Annotated screenshot highlighting 3D extruded typography, vector shapes, and creative tool rail" width="1480" height="900" loading="lazy">
           </div>
         </article>
 
-        <!-- Row 3 Full: Collapsible Inspector & Layers -->
+        <!-- Row 3 Full: Deep Navy Split Inspector & Layers -->
         <article class="bento-card bento-split span-12 reveal">
-          <div class="bento-split-media">
+          <div class="bento-split-media hover-zoom">
             <img src="./assets/feature-inspector-neon.png" alt="Annotated screenshot highlighting the collapsible inspector and layers panel" width="1480" height="900" loading="lazy">
           </div>
           <div class="bento-copy">
@@ -200,8 +269,9 @@
       </div>
     </section>
 
-    <!-- Closing Royal Download Band -->
+    <!-- Closing Logo-Themed Prism Download Band -->
     <section id="download" class="download-band" aria-label="Download Imagenz">
+      <div class="download-band-glow" aria-hidden="true"></div>
       <div class="download-band-inner reveal">
         <h2>Start creating with Imagenz.</h2>
         <p>Install the standard Windows edition with built-in updates, or unpack the portable edition and run it from any folder.</p>
