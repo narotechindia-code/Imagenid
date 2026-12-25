@@ -1,4 +1,4 @@
-name: Deploy Imagenz Website to GitHub Pages
+name: Deploy Imagenid Website to GitHub Pages
 
 on:
   push:

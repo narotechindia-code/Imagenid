@@ -1,10 +1,10 @@
-# Imagenz Project Format (`.imagenz` v1.0)
+# Imagenid Project Format (`.imagenid` v1.0)
 
-`.imagenz` is a versioned, non-flattened ZIP container format designed for lossless project round-tripping.
+`.imagenid` is a versioned, non-flattened ZIP container format designed for lossless project round-tripping.
 
 ## Archive Structure
 ```text
-project.imagenz (ZIP)
+project.imagenid (ZIP)
 ├── manifest.json          # Format version, app version, title, dimensions, DPI, SHA-256 asset map
 ├── document.json          # Complete editable scene graph (camelCase JSON, polymorphic "$type")
 ├── thumbnail.png          # Rendered 320px preview thumbnail (PNG)

@@ -1,11 +1,11 @@
-# Imagenz Keyboard Shortcuts
+# Imagenid Keyboard Shortcuts
 
 | Shortcut | Action |
 |---|---|
 | `Ctrl + T` | New Tab (Blank) |
 | `Ctrl + W` | Close Active Tab |
 | `Ctrl + N` | New Project Dialog |
-| `Ctrl + O` | Open Project (`.imagenz`) |
+| `Ctrl + O` | Open Project (`.imagenid`) |
 | `Ctrl + S` | Save Project |
 | `Ctrl + Shift + S` | Save As... |
 | `Ctrl + E` | Export Image (PNG / JPEG / WebP) |

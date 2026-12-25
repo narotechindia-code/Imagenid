@@ -1,9 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/Imagenz.App/Imagenz.App.csproj" />
-    <Project Path="src/Imagenz.Core/Imagenz.Core.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/Imagenz.Tests/Imagenz.Tests.csproj" />
-  </Folder>
-</Solution>
