@@ -1,0 +1,40 @@
+# Build artifacts
+bin/
+obj/
+build/
+out/
+dist/
+Release/Setup/*.exe
+Release/Portable/Runtime/
+Release/Portable/*.exe
+Release/Portable/*.zip
+Release/Portable/Data/
+*.user
+*.suo
+*.pdb
+*.cache
+.vs/
+
+# External APKs & local scratch (never commit)
+APKs to Crack/
+scratch/
+
+# Secrets & environment
+.env
+.env.*
+!.env.example
+*.pfx
+*.snk
+*.jks
+*.keystore
+*.key
+*.pem
+
+# Agent session logs
+.claude/sessions/
+.codex/sessions/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

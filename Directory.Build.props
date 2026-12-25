@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <Company>NaroTech Studio</Company>
+    <Product>Imagenz</Product>
+    <Authors>NaroTech Studio</Authors>
+    <Copyright>Copyright © 2026 NaroTech Studio</Copyright>
+    <Version>26.12.26</Version>
+    <AssemblyVersion>26.12.26.0</AssemblyVersion>
+    <FileVersion>26.12.26.0</FileVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>
