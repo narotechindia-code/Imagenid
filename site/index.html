@@ -114,59 +114,114 @@
       </a>
     </section>
 
-    <div class="hero-deck" aria-label="Imagenid highlights">
-      <a class="deck-card deck-edge" href="#features" aria-label="Explore classic canvas">
-        <img src="./assets/card-classic-canvas.png" alt="Imagenid square canvas workspace" width="1024" height="626">
-      </a>
-      <a class="deck-card deck-side deck-gold" href="#features" aria-label="Explore launch poster">
-        <img src="./assets/card-poster.jpg" alt="Launch poster made inside Imagenid" width="960" height="1200">
-      </a>
-      <a class="deck-card deck-center" href="#features" aria-label="Explore core tools">
-        <div class="deck-ui-row">
-          <span class="deck-ui-left">
-            <span class="deck-ui-icon icon-violet">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M12 6v12"/></svg>
-            </span>
-            3D Text &amp; Effects
+    <!-- Architectural 3D Horizon Stage (Replaces Screenshot Deck) -->
+    <div class="hero-horizon" aria-label="Imagenid creative studio preview">
+      <div class="horizon-grid" aria-hidden="true"></div>
+
+      <div class="horizon-atoms">
+        <a class="horizon-atom atom-palette" href="#features" aria-label="Explore color gradients">
+          <span class="atom-label">Prism Palette</span>
+          <span class="swatch-row">
+            <span class="swatch" style="--sw:#0073F9"></span>
+            <span class="swatch" style="--sw:#00AFFB"></span>
+            <span class="swatch" style="--sw:#8A12FB"></span>
+            <span class="swatch" style="--sw:#E30265"></span>
+            <span class="swatch" style="--sw:#FC7302"></span>
+            <span class="swatch" style="--sw:#FACC02"></span>
           </span>
-          <span class="deck-ui-toggle"><span class="deck-ui-knob"></span></span>
-        </div>
-        <div class="deck-ui-row">
-          <span class="deck-ui-left">
-            <span class="deck-ui-icon icon-gold">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><polygon points="12 3 15 9 21 10 16.5 14.5 17.5 21 12 17.5 6.5 21 7.5 14.5 3 10 9 9 12 3"/></svg>
-            </span>
-            Vector Shapes
-          </span>
-          <span class="deck-ui-toggle"><span class="deck-ui-knob"></span></span>
-        </div>
-        <div class="deck-ui-row">
-          <span class="deck-ui-left">
-            <span class="deck-ui-icon icon-cyan">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5-8 4.5-8-4.5Z"/><path d="m4 12 8 4.5 8-4.5"/></svg>
-            </span>
-            Live AI Control
-          </span>
-          <span class="deck-ui-toggle"><span class="deck-ui-knob"></span></span>
-        </div>
-      </a>
-      <a class="deck-card deck-side deck-cyan" href="#features" aria-label="Explore multi-tab editing">
-        <img src="./assets/card-ai-canvas.png" alt="Imagenid multi-tab editing canvas" width="1024" height="626">
-      </a>
-      <a class="deck-card deck-edge right" href="#preview" aria-label="View full workspace">
-        <img src="./assets/hero-workspace.png" alt="Imagenid full desktop workspace" width="1480" height="900">
-      </a>
+        </a>
+
+        <a class="horizon-atom atom-monolith" href="#preview" aria-label="Jump to exploded 3D layer showcase">
+          <span class="handle-stem" aria-hidden="true"><span class="handle-rot"></span></span>
+          <span class="bbox-corner c-tl" aria-hidden="true"></span>
+          <span class="bbox-corner c-tr" aria-hidden="true"></span>
+          <span class="bbox-corner c-bl" aria-hidden="true"></span>
+          <span class="bbox-corner c-br" aria-hidden="true"></span>
+          <span class="monolith-glyph">3D</span>
+          <span class="monolith-sub">Aa &middot; Layers &middot; Vector</span>
+        </a>
+
+        <a class="horizon-atom atom-layers" href="#preview" aria-label="Explore editable layers">
+          <span class="atom-label">Live Stack</span>
+          <span class="mini-layer l1"><i></i>3D Title</span>
+          <span class="mini-layer l2"><i></i>Prism Glow</span>
+          <span class="mini-layer l3"><i></i>Vector Star</span>
+        </a>
+      </div>
     </div>
   </div>
 
   <main>
-    <!-- Overlapping Cinematic Workspace Stage with Scroll Perspective -->
-    <section id="preview" class="stage-section" aria-label="Imagenid workspace preview">
-      <div class="stage-perspective">
-        <div class="stage-frame reveal-stage">
-          <img src="./assets/hero-workspace.png" alt="Imagenid Windows 11 editor workspace with tabs, search bar, 3D poster canvas, and properties sidebar" width="1480" height="900">
-          <div class="stage-glare" aria-hidden="true"></div>
+    <!-- Cinematic 3D Exploded Layer Showcase (Pure CSS/SVG, Scroll + Hover Interactive) -->
+    <section id="preview" class="explode-section" aria-label="Interactive exploded layer showcase">
+      <div class="explode-glow" aria-hidden="true"></div>
+      <div class="explode-head cine-heading">
+        <h2>Every layer floats free.</h2>
+        <p>Typography, vector curves, shadows, and lighting never flatten into one image. Scroll or hover to pull the stack apart.</p>
+      </div>
+
+      <div class="explode-viewport">
+        <div class="iso-stack">
+          <div class="iso-plane plane-base">
+            <span class="plane-tag">01 &middot; Canvas &amp; Grid</span>
+            <div class="plane-grid-pattern" aria-hidden="true"></div>
+            <div class="plane-orb-a" aria-hidden="true"></div>
+            <div class="plane-orb-b" aria-hidden="true"></div>
+          </div>
+
+          <div class="iso-plane plane-vectors">
+            <span class="plane-tag">02 &middot; Shapes &amp; Curves</span>
+            <svg class="plane-svg" viewBox="0 0 480 280" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="ribbonCyan" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#0073F9"/>
+                  <stop offset="50%" stop-color="#00AFFB"/>
+                  <stop offset="100%" stop-color="#8A12FB"/>
+                </linearGradient>
+                <linearGradient id="ribbonHot" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#E30265"/>
+                  <stop offset="100%" stop-color="#FCA302"/>
+                </linearGradient>
+              </defs>
+              <path d="M-20 220 C 90 120, 210 260, 340 130 S 470 70, 510 110" stroke="url(#ribbonCyan)" stroke-width="10" stroke-linecap="round"/>
+              <path d="M-10 155 C 120 240, 260 60, 500 175" stroke="url(#ribbonHot)" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+              <polygon points="88,62 98,84 122,87 104,104 109,128 88,116 67,128 72,104 54,87 78,84" fill="#FACC02"/>
+              <circle cx="392" cy="76" r="24" fill="url(#ribbonHot)"/>
+              <rect x="330" y="190" width="94" height="32" rx="16" stroke="#00AFFB" stroke-width="2.5" fill="rgba(0,175,251,0.14)"/>
+            </svg>
+          </div>
+
+          <div class="iso-plane plane-type">
+            <span class="plane-tag">03 &middot; 3D Typography</span>
+            <div class="type-bbox">
+              <span class="bbox-corner c-tl" aria-hidden="true"></span>
+              <span class="bbox-corner c-tr" aria-hidden="true"></span>
+              <span class="bbox-corner c-bl" aria-hidden="true"></span>
+              <span class="bbox-corner c-br" aria-hidden="true"></span>
+              <span class="type-3d-word">IMAGENID</span>
+              <span class="type-3d-sub">Windows 11 &middot; Graphics Studio</span>
+            </div>
+          </div>
+
+          <div class="iso-plane plane-light">
+            <span class="plane-tag">04 &middot; Light &amp; Export</span>
+            <div class="plane-reticle r-tl" aria-hidden="true"></div>
+            <div class="plane-reticle r-tr" aria-hidden="true"></div>
+            <div class="plane-reticle r-bl" aria-hidden="true"></div>
+            <div class="plane-reticle r-br" aria-hidden="true"></div>
+            <div class="plane-spec">
+              <span>4K</span>
+              <span>PNG</span>
+              <span>JPEG</span>
+              <span>WebP</span>
+            </div>
+            <div class="plane-sheen" aria-hidden="true"></div>
+          </div>
         </div>
+      </div>
+
+      <div class="explode-foot">
+        <span class="explode-hint">Hover to expand layers further</span>
       </div>
     </section>
 
