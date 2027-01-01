@@ -11,7 +11,23 @@ public enum SceneObjectType
     Image,
     Sticker,
     Drawing,
-    Group
+    Group,
+    Frame
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum FrameKind
+{
+    Circle,
+    RoundedArch,
+    Hexagon,
+    Star,
+    Heart,
+    Diamond,
+    Polaroid,
+    PhoneMockup,
+    LaptopMockup,
+    FilmStrip
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -56,13 +72,46 @@ public enum TextAlignmentMode
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
+public enum TextScriptMode
+{
+    Normal,
+    Superscript,
+    Subscript
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum TextWarpKind
+{
+    None,
+    Arc,
+    Wave,
+    Arch,
+    Flag,
+    Bulge
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum DrawingPenMode
 {
     Pen,
     Brush,
+    Calligraphy,
+    Marker,
+    Spray,
+    Dotted,
     Neon,
     Dashed,
     Eraser
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum DrawingSymmetryMode
+{
+    None,
+    Horizontal,
+    Vertical,
+    Quad,
+    Radial6
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -88,6 +137,7 @@ public enum LayerBlendMode
 [JsonDerivedType(typeof(StickerObject), "sticker")]
 [JsonDerivedType(typeof(DrawingObject), "drawing")]
 [JsonDerivedType(typeof(GroupObject), "group")]
+[JsonDerivedType(typeof(FrameObject), "frame")]
 public abstract class SceneObject
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
@@ -106,6 +156,8 @@ public abstract class SceneObject
     public bool IncludeShadowInOpacity { get; set; } = true;
     public bool Visible { get; set; } = true;
     public bool Locked { get; set; }
+    public string? ColorTag { get; set; }
+    public bool ClipToPrevious { get; set; }
     public LayerBlendMode BlendMode { get; set; } = LayerBlendMode.Normal;
 
     // Shared non-destructive effects
@@ -145,7 +197,11 @@ public sealed class TextObject : SceneObject
     public bool Bold { get; set; } = true;
     public bool Italic { get; set; }
     public bool Underline { get; set; }
+    public bool Strikethrough { get; set; }
     public bool AllCaps { get; set; }
+    public TextScriptMode ScriptMode { get; set; } = TextScriptMode.Normal;
+    public bool AutoFitFontSize { get; set; }
+    public TextWarpKind WarpKind { get; set; } = TextWarpKind.None;
     public TextAlignmentMode Alignment { get; set; } = TextAlignmentMode.Center;
     public float LetterSpacing { get; set; } = 0f;
     public float LineSpacingMultiplier { get; set; } = 1.15f;
@@ -167,6 +223,13 @@ public sealed class ShapeObject : SceneObject
     public ShapeKind Kind { get; set; } = ShapeKind.RoundedRectangle;
     public BrushDefinition Fill { get; set; } = BrushDefinition.Solid(new ColorRgba(59, 130, 246));
     public float CornerRadius { get; set; } = 24f;
+    public bool UsePerCornerRadius { get; set; }
+    public float CornerTL { get; set; } = 24f;
+    public float CornerTR { get; set; } = 24f;
+    public float CornerBR { get; set; } = 24f;
+    public float CornerBL { get; set; } = 24f;
+    public float RingThicknessNormalized { get; set; } = 0f; // 0 = solid, 0.05..0.95 = hollow ring cutout
+    public string? CombinedSvgPathData { get; set; }
     public int PolygonSides { get; set; } = 6;
     public float StarInnerRatio { get; set; } = 0.45f;
     public float ArrowHeadSize { get; set; } = 0.35f;
@@ -176,7 +239,37 @@ public sealed class ShapeObject : SceneObject
     public float ArcSweepDegrees { get; set; } = 270f;
     public bool CircularCrop { get; set; }
     public List<Point2D> CustomBezierPoints { get; set; } = [];
+    public List<BezierNode> BezierNodes { get; set; } = [];
     public bool CloseCustomPath { get; set; } = true;
+}
+
+public sealed class BezierNode
+{
+    public float X { get; set; }
+    public float Y { get; set; }
+    public float InX { get; set; }
+    public float InY { get; set; }
+    public float OutX { get; set; }
+    public float OutY { get; set; }
+
+    public BezierNode() { }
+    public BezierNode(float x, float y, float inX = 0f, float inY = 0f, float outX = 0f, float outY = 0f)
+    {
+        X = x; Y = y; InX = inX; InY = inY; OutX = outX; OutY = outY;
+    }
+}
+
+public sealed class FrameObject : SceneObject
+{
+    public override SceneObjectType ObjectType => SceneObjectType.Frame;
+    public FrameKind Kind { get; set; } = FrameKind.Circle;
+    public string? ImageAssetId { get; set; }
+    public float ImageScale { get; set; } = 1f;
+    public float ImageOffsetX { get; set; } = 0f;
+    public float ImageOffsetY { get; set; } = 0f;
+    public ColorRgba FrameBorderColor { get; set; } = new(255, 255, 255, 230);
+    public float FrameBorderWidth { get; set; } = 4f;
+    public float CornerRadius { get; set; } = 24f;
 }
 
 public sealed class ImageObject : SceneObject
@@ -223,6 +316,7 @@ public sealed class DrawingObject : SceneObject
     public override SceneObjectType ObjectType => SceneObjectType.Drawing;
     public List<DrawingStroke> Strokes { get; set; } = [];
     public bool SmoothStrokes { get; set; } = true;
+    public DrawingSymmetryMode SymmetryMode { get; set; } = DrawingSymmetryMode.None;
 }
 
 public sealed class GroupObject : SceneObject
@@ -271,6 +365,8 @@ public sealed class ProjectDocument
     public bool ShowGrid { get; set; }
     public bool SnapToGrid { get; set; }
     public bool ShowGuides { get; set; } = true;
+    public List<float> VerticalGuides { get; set; } = [];
+    public List<float> HorizontalGuides { get; set; } = [];
 
     // In-memory asset blobs (SHA-256 hex -> raw bytes) persisted in .imagenid ZIP /assets/
     [JsonIgnore]
@@ -401,8 +497,8 @@ public sealed class ProjectDocument
 
     public ProjectDocument CloneStructureOnly()
     {
-        var json = JsonSerializer.Serialize(this, DocumentJson.Options);
-        var copy = JsonSerializer.Deserialize<ProjectDocument>(json, DocumentJson.Options)!;
+        var json = JsonSerializer.Serialize(this, DocumentJson.CompactOptions);
+        var copy = JsonSerializer.Deserialize<ProjectDocument>(json, DocumentJson.CompactOptions)!;
         copy.Assets = Assets;
         return copy;
     }
@@ -413,6 +509,14 @@ public static class DocumentJson
     public static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    public static readonly JsonSerializerOptions CompactOptions = new()
+    {
+        WriteIndented = false,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() }

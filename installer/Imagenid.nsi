@@ -6,7 +6,7 @@
 
 !define APP_NAME "Imagenid"
 !define APP_COMPANY "NaroTech Studio"
-!define APP_VERSION "26.12.26"
+!define APP_VERSION "27.01.01"
 !define APP_EXE "Imagenid.exe"
 !define SOURCE_DIR "..\build\publish-win-x64"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NaroTech_Imagenid"
@@ -20,7 +20,7 @@ SetCompressor /SOLID lzma
 Unicode true
 
 ; Version metadata
-VIProductVersion "26.12.26.0"
+VIProductVersion "27.01.01.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "CompanyName" "${APP_COMPANY}"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 ${APP_COMPANY}"

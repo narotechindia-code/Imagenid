@@ -6,8 +6,12 @@ using Imagenid.App.Controls;
 using Imagenid.App.Dialogs;
 using Imagenid.App.Services;
 using Imagenid.Core.Assets;
+using Imagenid.Core.Export;
+using Imagenid.Core.Geometry;
 using Imagenid.Core.History;
+using Imagenid.Core.Layout;
 using Imagenid.Core.Model;
+using Imagenid.Core.Selection;
 using Imagenid.Core.Serialization;
 using Imagenid.Core.Storage;
 using Microsoft.UI.Windowing;
@@ -42,10 +46,26 @@ public sealed partial class MainWindow : Window
     private bool _syncingLayers;
     private bool _syncingTabs;
     private string? _clipboardObjectJson;
+    private string? _copiedStyleJson;
+    private bool _alignToSelection;
+    private string? _soloLayerId;
+    private List<string>? _preSoloHiddenIds;
+    private string? _renamingLayerId;
     private string? _renamingTabId;
+    private readonly Dictionary<string, (string Key, Microsoft.UI.Xaml.Media.Imaging.BitmapImage Img)> _layerThumbCache = [];
+    private MagicWandResult? _activeWandSelection;
+    private ImageObject? _activeWandTarget;
+    private Action<ColorRgba>? _targetedEyedropperCallback;
     private long _lastCopyTick;
     private long _lastPasteTick;
     private readonly DispatcherTimer _autoSaveTimer;
+    private readonly DispatcherTimer _pendingHistoryTimer;
+    private DocumentTab? _pendingHistoryTab;
+    private string? _pendingHistoryDescription;
+    private string? _pendingHistoryCoalesceKey;
+    private string _lastStatusZoom = "";
+    private string _lastStatusCanvasSize = "";
+    private string _lastTitleText = "";
 
     public MainWindow(string? startupFilePath = null)
     {
@@ -86,8 +106,9 @@ public sealed partial class MainWindow : Window
         CanvasControl.DocumentMutated += (_, reason) =>
         {
             CommitChange(reason);
-            RebuildLayersList();
-            RebuildInspector();
+            // Layer list only needs full rebuild if count/order changed (e.g. new drawing stroke)
+            if (LayersList.Items.Count != _doc.Objects.Count)
+                RebuildLayersList();
         };
         CanvasControl.TextDoubleClicked += async (_, txt) => await QuickEditTextAsync(txt);
         CanvasControl.ViewportChanged += (_, _) =>
@@ -101,14 +122,24 @@ public sealed partial class MainWindow : Window
         };
         CanvasControl.PointerDocMoved += (_, p) => StatusCoords.Text = $"X: {(int)p.X}  Y: {(int)p.Y}";
         CanvasControl.ContextMenuRequested += (_, args) => ShowCanvasContextMenu(args.Object, args.ViewPoint);
+        CanvasControl.ColorSampled += OnCanvasColorSampled;
+        CanvasControl.EyedropperHovered += (_, c) => StatusMessage.Text = $"Sample: {c.ToHex(false)}  RGB({c.R}, {c.G}, {c.B})";
+        CanvasControl.CropCommitted += OnCanvasCropCommitted;
+        CanvasControl.MagicWandSeedClicked += OnMagicWandSeedClicked;
+        CanvasControl.PenPathCompleted += OnPenPathCompleted;
 
         RootGrid.KeyDown += RootGrid_KeyDown;
         RootGrid.KeyUp += (_, e) => { if (e.Key == VirtualKey.Space) CanvasControl.SetSpacePan(false); };
 
-        // Apply saved theme explicitly
+        // Apply saved theme & render quality explicitly
         var savedTheme = App.Database.GetPreference("theme", "Dark");
         RootGrid.RequestedTheme = savedTheme == "Light" ? ElementTheme.Light : ElementTheme.Dark;
         CanvasControl.IsDarkWorkspace = RootGrid.RequestedTheme != ElementTheme.Light;
+        ApplyRenderQuality(App.Database.GetPreference("render_quality", "Auto") ?? "Auto");
+
+        // Debounced undo/history timer (prevents synchronous JSON serialization on every slider tick)
+        _pendingHistoryTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(320) };
+        _pendingHistoryTimer.Tick += (_, _) => FlushPendingHistory();
 
         // Auto-save timer
         int autoSaveSec = int.TryParse(App.Database.GetPreference("autosave_sec", "90"), out var sec) ? Math.Clamp(sec, 15, 600) : 90;
@@ -122,15 +153,18 @@ public sealed partial class MainWindow : Window
         if (!string.IsNullOrEmpty(startupFilePath) && File.Exists(startupFilePath))
             LoadFileByPath(startupFilePath, openInNewTab: false, replaceEmptyInitial: true);
 
-        // Silent update check (per standard updater behavior — shows status only if newer release exists)
+        // Silent update check & auto-save recovery prompt
         _ = CheckForUpdatesSilentlyAsync();
+        RootGrid.Loaded += async (_, _) => await CheckAutoSaveRecoveryAsync();
 
         RefreshAll();
         Closed += (_, _) =>
         {
+            FlushPendingHistory();
+            _pendingHistoryTimer.Stop();
             _autoSaveTimer.Stop();
             _mcpServer.Dispose();
-            CanvasControl.Renderer.Dispose();
+            CanvasControl.DisposeResources();
         };
     }
 
@@ -165,6 +199,7 @@ public sealed partial class MainWindow : Window
             RebuildTabsStrip();
             return;
         }
+        FlushPendingHistory();
         SaveActiveTabViewport();
         _activeTab = target;
         CanvasControl.Document = _doc;
@@ -172,7 +207,7 @@ public sealed partial class MainWindow : Window
         foreach (var id in target.SelectedIds) CanvasControl.SelectedIds.Add(id);
         CanvasControl.ActivePerspectiveObjectId = target.ActivePerspectiveObjectId;
         CanvasControl.ResetActiveDrawingObject();
-        RefreshAll();
+        RefreshAll(rebuildTabs: true);
         if (target.HasViewportInitialized)
             CanvasControl.RestoreViewportState(target.Zoom, target.PanX, target.PanY);
         else
@@ -181,6 +216,7 @@ public sealed partial class MainWindow : Window
 
     private void CloseTab(DocumentTab tab)
     {
+        FlushPendingHistory();
         if (_tabs.Count <= 1)
         {
             // Keep at least one tab open (reset to blank)
@@ -189,7 +225,7 @@ public sealed partial class MainWindow : Window
             _activeTab.IsDirty = false;
             _activeTab.History.Reset(_activeTab.Document);
             CanvasControl.SelectedIds.Clear();
-            RefreshAll();
+            RefreshAll(rebuildTabs: true);
             CanvasControl.FitCanvas();
             return;
         }
@@ -203,7 +239,7 @@ public sealed partial class MainWindow : Window
             CanvasControl.Document = _doc;
             CanvasControl.SelectedIds.Clear();
             foreach (var id in next.SelectedIds) CanvasControl.SelectedIds.Add(id);
-            RefreshAll();
+            RefreshAll(rebuildTabs: true);
             if (next.HasViewportInitialized)
                 CanvasControl.RestoreViewportState(next.Zoom, next.PanX, next.PanY);
             else
@@ -281,6 +317,38 @@ public sealed partial class MainWindow : Window
                 item.Header = headerTb;
             }
 
+            // Tab right-click context menu
+            var tabMenu = new MenuFlyout();
+            var dupItem = new MenuFlyoutItem { Text = "Duplicate Tab" };
+            dupItem.Click += (_, _) =>
+            {
+                var copy = tab.Document.CloneStructureOnly();
+                copy.Assets = new Dictionary<string, (string Extension, byte[] Data)>(tab.Document.Assets, StringComparer.OrdinalIgnoreCase);
+                copy.Metadata.Title = $"{tab.Document.Metadata.Title} Copy";
+                AddNewTab(copy, null);
+            };
+            var renItem = new MenuFlyoutItem { Text = "Rename Tab" };
+            renItem.Click += (_, _) => { _renamingTabId = tab.Id; RebuildTabsStrip(); };
+            var closeOthersItem = new MenuFlyoutItem { Text = "Close Other Tabs" };
+            closeOthersItem.Click += (_, _) =>
+            {
+                foreach (var other in _tabs.Where(t => t.Id != tab.Id).ToList())
+                    CloseTab(other);
+            };
+            tabMenu.Items.Add(dupItem);
+            tabMenu.Items.Add(renItem);
+            tabMenu.Items.Add(closeOthersItem);
+            if (!string.IsNullOrEmpty(tab.FilePath) && File.Exists(tab.FilePath))
+            {
+                var locItem = new MenuFlyoutItem { Text = "Open File Location" };
+                locItem.Click += (_, _) =>
+                {
+                    try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{tab.FilePath}\""); } catch { }
+                };
+                tabMenu.Items.Add(locItem);
+            }
+            item.ContextFlyout = tabMenu;
+
             DocTabView.TabItems.Add(item);
             if (active) activeItem = item;
         }
@@ -346,31 +414,122 @@ public sealed partial class MainWindow : Window
 
     // === Refresh & State ===
 
-    private void RefreshAll()
+    private void RefreshAll(bool invalidateAssets = false, bool rebuildTabs = false)
     {
         CanvasControl.Document = _doc;
-        CanvasControl.Renderer.InvalidateAssetCaches();
+        if (invalidateAssets)
+            CanvasControl.Renderer.InvalidateAssetCaches();
+        CanvasControl.InvalidateSceneSnapshot();
         MenuGrid.IsChecked = _doc.ShowGrid;
         BtnGrid.IsChecked = _doc.ShowGrid;
         MenuGuides.IsChecked = _doc.ShowGuides;
         MenuSnapGrid.IsChecked = _doc.SnapToGrid;
-        RebuildTabsStrip();
+        if (rebuildTabs || DocTabView.TabItems.Count != _tabs.Count)
+            RebuildTabsStrip();
+        else
+            UpdateActiveTabHeader();
         UpdateTitle();
         RebuildLayersList();
-        RebuildInspector();
+        RebuildInspector(force: true);
         UpdateStatusBar();
         UpdateHistoryButtons();
         UpdateTitleBarRegions();
         CanvasControl.InvalidateCanvas();
     }
 
-    private void CommitChange(string description, string? coalesceKey = null)
+    private void ApplyRenderQuality(string mode)
+    {
+        switch (mode)
+        {
+            case "Balanced":
+                CanvasControl.RenderQuality = RenderQualityMode.Balanced;
+                CanvasControl.Renderer.SetPreviewMaxDimension(1024);
+                break;
+            case "HighQuality":
+                CanvasControl.RenderQuality = RenderQualityMode.HighQuality;
+                CanvasControl.Renderer.SetPreviewMaxDimension(2400);
+                break;
+            default:
+                CanvasControl.RenderQuality = RenderQualityMode.Auto;
+                CanvasControl.Renderer.SetPreviewMaxDimension(1600);
+                break;
+        }
+        CanvasControl.InvalidateSceneSnapshot();
+        CanvasControl.InvalidateCanvas();
+    }
+
+    private void UpdateActiveTabHeader()
+    {
+        if (_activeTab == null) return;
+        foreach (var item in DocTabView.TabItems)
+        {
+            if (item is TabViewItem tvi && tvi.Tag is string id && id == _activeTab.Id)
+            {
+                if (tvi.Header is TextBlock tb)
+                {
+                    var desired = _activeTab.DisplayTitle;
+                    if (tb.Text != desired) tb.Text = desired;
+                }
+                break;
+            }
+        }
+    }
+
+    private void CommitPreview(string description, string? coalesceKey = null)
     {
         _doc.Metadata.ModifiedUtc = DateTime.UtcNow;
+        bool flippedDirty = !_isDirty;
+        _isDirty = true;
+        if (flippedDirty)
+        {
+            UpdateActiveTabHeader();
+            UpdateTitle();
+        }
+
+        if (_pendingHistoryTab != null && _pendingHistoryTab != _activeTab)
+            FlushPendingHistory();
+
+        _pendingHistoryTab = _activeTab;
+        _pendingHistoryDescription = description;
+        _pendingHistoryCoalesceKey = coalesceKey;
+        _pendingHistoryTimer.Stop();
+        _pendingHistoryTimer.Start();
+    }
+
+    private void FlushPendingHistory()
+    {
+        _pendingHistoryTimer.Stop();
+        if (_pendingHistoryTab == null || _pendingHistoryDescription == null) return;
+        var tab = _pendingHistoryTab;
+        var desc = _pendingHistoryDescription;
+        var key = _pendingHistoryCoalesceKey;
+        _pendingHistoryTab = null;
+        _pendingHistoryDescription = null;
+        _pendingHistoryCoalesceKey = null;
+        tab.History.Record(tab.Document, desc, key);
+    }
+
+    private void CommitChange(string description, string? coalesceKey = null)
+    {
+        if (_pendingHistoryTab != null && (_pendingHistoryTab != _activeTab || _pendingHistoryCoalesceKey != coalesceKey))
+            FlushPendingHistory();
+        else
+        {
+            _pendingHistoryTimer.Stop();
+            _pendingHistoryTab = null;
+            _pendingHistoryDescription = null;
+            _pendingHistoryCoalesceKey = null;
+        }
+
+        _doc.Metadata.ModifiedUtc = DateTime.UtcNow;
+        bool flippedDirty = !_isDirty;
         _isDirty = true;
         _history.Record(_doc, description, coalesceKey);
-        RebuildTabsStrip();
-        UpdateTitle();
+        if (flippedDirty)
+        {
+            UpdateActiveTabHeader();
+            UpdateTitle();
+        }
         UpdateStatusBar();
     }
 
@@ -378,8 +537,11 @@ public sealed partial class MainWindow : Window
     {
         var name = string.IsNullOrWhiteSpace(_doc.Metadata.Title) ? "Untitled" : _doc.Metadata.Title;
         var dot = _isDirty ? " •" : "";
-        TitleText.Text = $"Imagenid — {name}{dot}";
-        Title = TitleText.Text;
+        var next = $"Imagenid — {name}{dot}";
+        if (next == _lastTitleText) return;
+        _lastTitleText = next;
+        TitleText.Text = next;
+        Title = next;
     }
 
     private void UpdateHistoryButtons()
@@ -394,9 +556,19 @@ public sealed partial class MainWindow : Window
 
     private void UpdateStatusBar()
     {
-        StatusCanvasSize.Text = $"{_doc.Width} × {_doc.Height} px";
+        var size = $"{_doc.Width} × {_doc.Height} px";
+        if (size != _lastStatusCanvasSize)
+        {
+            _lastStatusCanvasSize = size;
+            StatusCanvasSize.Text = size;
+        }
         StatusTool.Text = $"Tool: {CanvasControl.ActiveTool}";
-        StatusZoom.Text = $"{(int)MathF.Round(CanvasControl.Zoom * 100)}%";
+        var zoom = $"{(int)MathF.Round(CanvasControl.Zoom * 100)}%";
+        if (zoom != _lastStatusZoom)
+        {
+            _lastStatusZoom = zoom;
+            StatusZoom.Text = zoom;
+        }
     }
 
     private void TryAutoSave()
@@ -471,13 +643,18 @@ public sealed partial class MainWindow : Window
 
     private async Task OpenSettingsTabAsync(int tabIdx)
     {
-        await SettingsDialog.ShowAsync(RootGrid.XamlRoot, _mcpServer, theme =>
-        {
-            bool toLight = theme == "Light";
-            RootGrid.RequestedTheme = toLight ? ElementTheme.Light : ElementTheme.Dark;
-            CanvasControl.IsDarkWorkspace = !toLight;
-            CanvasControl.InvalidateCanvas();
-        }, tabIdx);
+        await SettingsDialog.ShowAsync(
+            RootGrid.XamlRoot,
+            _mcpServer,
+            theme =>
+            {
+                bool toLight = theme == "Light";
+                RootGrid.RequestedTheme = toLight ? ElementTheme.Light : ElementTheme.Dark;
+                CanvasControl.IsDarkWorkspace = !toLight;
+                CanvasControl.InvalidateCanvas();
+            },
+            mode => ApplyRenderQuality(mode),
+            tabIdx);
         UpdateMcpStatusBadge();
     }
 
@@ -610,6 +787,7 @@ public sealed partial class MainWindow : Window
 
     private void SaveToPath(string path)
     {
+        FlushPendingHistory();
         try
         {
             ImagenidProjectSerializer.Save(_doc, path, includeThumbnail: true);
@@ -618,7 +796,7 @@ public sealed partial class MainWindow : Window
             var thumb = ImagenidProjectSerializer.ReadThumbnail(path);
             App.Database.UpsertRecentProject(new RecentProjectItem(path, _doc.Metadata.Title, _doc.Width, _doc.Height, thumb, DateTime.UtcNow));
             App.Database.DeleteAutoSave(_doc.Id);
-            RebuildTabsStrip();
+            UpdateActiveTabHeader();
             UpdateTitle();
             StatusMessage.Text = $"Saved {Path.GetFileName(path)}";
         }
@@ -630,6 +808,7 @@ public sealed partial class MainWindow : Window
 
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
+        FlushPendingHistory();
         try
         {
             await EditorDialogs.ShowExportDialogAsync(RootGrid.XamlRoot, this, _doc);
@@ -647,6 +826,7 @@ public sealed partial class MainWindow : Window
 
     private void Undo_Click(object sender, RoutedEventArgs e)
     {
+        FlushPendingHistory();
         var restored = _history.Undo(_doc);
         if (restored == null) return;
         _doc = restored;
@@ -658,6 +838,7 @@ public sealed partial class MainWindow : Window
 
     private void Redo_Click(object sender, RoutedEventArgs e)
     {
+        FlushPendingHistory();
         var restored = _history.Redo(_doc);
         if (restored == null) return;
         _doc = restored;
@@ -1373,7 +1554,7 @@ public sealed partial class MainWindow : Window
             {
                 txt.CustomFontAssetId = assetId;
                 txt.FontFamily = Path.GetFileNameWithoutExtension(path);
-                CanvasControl.Renderer.InvalidateAssetCaches();
+                CanvasControl.Renderer.InvalidateAsset(assetId);
                 CommitChange("Apply custom font");
                 RefreshAll();
             }
@@ -1422,9 +1603,14 @@ public sealed partial class MainWindow : Window
     {
         var res = await EditorDialogs.ShowCanvasSizeDialogAsync(RootGrid.XamlRoot, _doc.Width, _doc.Height, _doc.Metadata.Title, false);
         if (res == null) return;
-        _doc.Width = res.Value.Width;
-        _doc.Height = res.Value.Height;
-        CommitChange("Resize canvas");
+        if (res.Value.MagicReflow)
+            MagicResizer.ResizeWithReflow(_doc, res.Value.Width, res.Value.Height, true);
+        else
+        {
+            _doc.Width = res.Value.Width;
+            _doc.Height = res.Value.Height;
+        }
+        CommitChange(res.Value.MagicReflow ? "Magic resize canvas" : "Resize canvas");
         RefreshAll();
         CanvasControl.FitCanvas();
     }
@@ -1438,7 +1624,7 @@ public sealed partial class MainWindow : Window
         }
         if (await EditorDialogs.ShowBackgroundRemovalDialogAsync(RootGrid.XamlRoot, _doc, img))
         {
-            CanvasControl.Renderer.InvalidateAssetCaches();
+            CanvasControl.Renderer.InvalidateObjectCache(img.Id);
             CommitChange("Remove background");
             RefreshAll();
         }
@@ -1493,10 +1679,30 @@ public sealed partial class MainWindow : Window
     private void AlignSelected(Action<SceneObject> apply, string reason)
     {
         if (CanvasControl.SelectedIds.Count == 0) return;
-        foreach (var id in CanvasControl.SelectedIds)
+        var selected = CanvasControl.SelectedIds.Select(id => _doc.FindObjectById(id)).Where(o => o != null && !o.Locked).Cast<SceneObject>().ToList();
+        if (selected.Count == 0) return;
+
+        if (_alignToSelection && selected.Count >= 2)
         {
-            var o = _doc.FindObjectById(id);
-            if (o != null && !o.Locked) apply(o);
+            float minL = selected.Min(o => o.X - o.Width * 0.5f);
+            float maxR = selected.Max(o => o.X + o.Width * 0.5f);
+            float minT = selected.Min(o => o.Y - o.Height * 0.5f);
+            float maxB = selected.Max(o => o.Y + o.Height * 0.5f);
+            float midX = (minL + maxR) * 0.5f;
+            float midY = (minT + maxB) * 0.5f;
+            foreach (var o in selected)
+            {
+                if (reason.Contains("left", StringComparison.OrdinalIgnoreCase)) o.X = minL + o.Width * 0.5f;
+                else if (reason.Contains("right", StringComparison.OrdinalIgnoreCase)) o.X = maxR - o.Width * 0.5f;
+                else if (reason.Contains("top", StringComparison.OrdinalIgnoreCase)) o.Y = minT + o.Height * 0.5f;
+                else if (reason.Contains("bottom", StringComparison.OrdinalIgnoreCase)) o.Y = maxB - o.Height * 0.5f;
+                else if (reason.Contains("center H", StringComparison.OrdinalIgnoreCase)) o.X = midX;
+                else if (reason.Contains("center V", StringComparison.OrdinalIgnoreCase)) o.Y = midY;
+            }
+        }
+        else
+        {
+            foreach (var o in selected) apply(o);
         }
         CommitChange(reason);
         CanvasControl.InvalidateCanvas();
@@ -1551,7 +1757,13 @@ public sealed partial class MainWindow : Window
     {
         CanvasControl.ActiveTool = EditorTool.Select;
         CanvasControl.ActivePerspectiveObjectId = null;
+        _targetedEyedropperCallback = null;
+        CanvasControl.CancelCrop();
+        CanvasControl.CancelPenPath();
+        FloatingModeDone.Content = "Done";
         FloatingModeBar.Visibility = Visibility.Collapsed;
+        FloatingCropRatio.Visibility = Visibility.Collapsed;
+        FloatingWandControls.Visibility = Visibility.Collapsed;
         SyncToolRail();
         RebuildInspector();
         UpdateStatusBar();
@@ -1562,12 +1774,336 @@ public sealed partial class MainWindow : Window
     {
         CanvasControl.ActiveTool = EditorTool.Draw;
         CanvasControl.ActivePerspectiveObjectId = null;
-        FloatingModeLabel.Text = "Drawing Mode — Drag on canvas to paint";
+        FloatingModeLabel.Text = "Drawing Mode — Drag to paint (Shift = straight line)";
+        FloatingCropRatio.Visibility = Visibility.Collapsed;
+        FloatingWandControls.Visibility = Visibility.Collapsed;
+        FloatingModeReset.Content = "New Layer";
+        FloatingModeReset.Visibility = Visibility.Visible;
         FloatingModeBar.Visibility = Visibility.Visible;
         SyncToolRail();
         RebuildInspector();
         UpdateStatusBar();
         CanvasControl.InvalidateCanvas();
+    }
+
+    private void AddFrame_Click(object sender, RoutedEventArgs e)
+    {
+        var frame = new FrameObject
+        {
+            Name = "Photo Frame",
+            Kind = FrameKind.Circle,
+            X = _doc.Width * 0.5f,
+            Y = _doc.Height * 0.5f,
+            Width = 360,
+            Height = 360,
+            FrameBorderWidth = 6,
+            FrameBorderColor = ColorRgba.White
+        };
+        _doc.Objects.Add(frame);
+        SelectSingle(frame.Id);
+        CommitChange("Add frame");
+        RefreshAll();
+    }
+
+    private void AssignPhotoToFrame(FrameObject frame)
+    {
+        try
+        {
+            var path = NativeFileDialogs.OpenFile(
+                WindowNative.GetWindowHandle(this),
+                "Assign Photo to Frame",
+                "Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp)|*.png;*.jpg;*.jpeg;*.webp;*.bmp|All Files|*.*");
+            if (string.IsNullOrEmpty(path)) return;
+            var bytes = File.ReadAllBytes(path);
+            frame.ImageAssetId = _doc.AddAsset(bytes, Path.GetExtension(path));
+            frame.ImageScale = 1f; frame.ImageOffsetX = 0f; frame.ImageOffsetY = 0f;
+            CommitChange("Assign photo to frame");
+            RefreshAll();
+        }
+        catch (Exception ex) { StatusMessage.Text = $"Frame photo error: {ex.Message}"; }
+    }
+
+    private void ToolEyedropper_Click(object sender, RoutedEventArgs e)
+    {
+        CanvasControl.ActiveTool = EditorTool.Eyedropper;
+        FloatingModeLabel.Text = "Eyedropper — Click canvas to sample & apply color";
+        FloatingCropRatio.Visibility = Visibility.Collapsed;
+        FloatingWandControls.Visibility = Visibility.Collapsed;
+        FloatingModeReset.Visibility = Visibility.Collapsed;
+        FloatingModeBar.Visibility = Visibility.Visible;
+        SyncToolRail();
+        UpdateStatusBar();
+    }
+
+    private void ToolCrop_Click(object sender, RoutedEventArgs e)
+    {
+        CanvasControl.ActiveTool = EditorTool.Crop;
+        CanvasControl.BeginCrop("Free");
+        FloatingModeLabel.Text = GetPrimarySelected() is ImageObject ? "Crop Image" : "Crop Canvas";
+        FloatingCropRatio.SelectedIndex = 0;
+        FloatingCropRatio.Visibility = Visibility.Visible;
+        FloatingWandControls.Visibility = Visibility.Collapsed;
+        FloatingModeReset.Content = "Cancel";
+        FloatingModeReset.Visibility = Visibility.Visible;
+        FloatingModeDone.Content = "Apply";
+        FloatingModeBar.Visibility = Visibility.Visible;
+        SyncToolRail();
+        UpdateStatusBar();
+    }
+
+    private void FloatingCropRatio_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (CanvasControl?.ActiveTool != EditorTool.Crop) return;
+        if (FloatingCropRatio.SelectedItem is ComboBoxItem cbi && cbi.Content is string ratio)
+            CanvasControl.SetCropAspect(ratio);
+    }
+
+    private void ToolMagicWand_Click(object sender, RoutedEventArgs e)
+    {
+        CanvasControl.ActiveTool = EditorTool.MagicWand;
+        FloatingModeLabel.Text = "Magic Wand — Click any image pixel";
+        FloatingCropRatio.Visibility = Visibility.Collapsed;
+        FloatingWandControls.Visibility = Visibility.Visible;
+        FloatingModeReset.Visibility = Visibility.Collapsed;
+        FloatingModeDone.Content = "Done";
+        FloatingModeBar.Visibility = Visibility.Visible;
+        SyncToolRail();
+        UpdateStatusBar();
+    }
+
+    private void ToolPen_Click(object sender, RoutedEventArgs e)
+    {
+        CanvasControl.ActiveTool = EditorTool.Pen;
+        FloatingModeLabel.Text = "Pen Tool — Click/drag curve • Click first node or Done";
+        FloatingCropRatio.Visibility = Visibility.Collapsed;
+        FloatingWandControls.Visibility = Visibility.Collapsed;
+        FloatingModeReset.Content = "Undo Pt";
+        FloatingModeReset.Visibility = Visibility.Visible;
+        FloatingModeDone.Content = "Finish";
+        FloatingModeBar.Visibility = Visibility.Visible;
+        SyncToolRail();
+        UpdateStatusBar();
+    }
+
+    private async void OpenTemplates_Click(object sender, RoutedEventArgs e)
+    {
+        var (tmpl, brand) = await TemplatesBrandDialog.ShowAsync(RootGrid.XamlRoot);
+        if (tmpl != null)
+        {
+            var built = tmpl.Template.Build();
+            if (tmpl.OpenInNewTab) AddNewTab(built, null);
+            else
+            {
+                _doc = built;
+                _currentFilePath = null;
+                _isDirty = true;
+                _history.Reset(_doc);
+                RefreshAll(rebuildTabs: true);
+                CanvasControl.FitCanvas();
+            }
+            StatusMessage.Text = $"Loaded template \"{tmpl.Template.Name}\"";
+        }
+        else if (brand != null)
+        {
+            var obj = GetPrimarySelected();
+            if (brand.Color != null)
+            {
+                if (obj is TextObject t) t.Fill = BrushDefinition.Solid(brand.Color);
+                else if (obj is ShapeObject s) s.Fill = BrushDefinition.Solid(brand.Color);
+                else if (obj is FrameObject f) f.FrameBorderColor = brand.Color;
+                else _doc.Background.Fill = BrushDefinition.Solid(brand.Color);
+                CommitChange("Apply brand color");
+                RefreshAll();
+            }
+            else if (!string.IsNullOrEmpty(brand.FontFamily) && obj is TextObject tx)
+            {
+                tx.FontFamily = brand.FontFamily;
+                tx.CustomFontAssetId = null;
+                CommitChange("Apply brand font");
+                RefreshAll();
+            }
+        }
+    }
+
+    private void StartTargetedEyedropper(string label, Action<ColorRgba> onSampled)
+    {
+        _targetedEyedropperCallback = onSampled;
+        CanvasControl.ActiveTool = EditorTool.Eyedropper;
+        FloatingModeLabel.Text = $"Pick color for \"{label}\" — Click canvas";
+        FloatingCropRatio.Visibility = Visibility.Collapsed;
+        FloatingWandControls.Visibility = Visibility.Collapsed;
+        FloatingModeReset.Visibility = Visibility.Collapsed;
+        FloatingModeDone.Content = "Cancel";
+        FloatingModeBar.Visibility = Visibility.Visible;
+        SyncToolRail();
+        UpdateStatusBar();
+    }
+
+    private async void OpenGoogleFonts_Click(object sender, RoutedEventArgs e)
+    {
+        var result = await GoogleFontsDialog.ShowAsync(RootGrid.XamlRoot, () => ImportFont_Click(sender, e));
+        if (result == null) return;
+
+        var assetId = _doc.AddAsset(result.Bytes, result.Extension);
+        CanvasControl.Renderer.InvalidateAsset(assetId);
+        if (GetPrimarySelected() is TextObject txt)
+        {
+            txt.CustomFontAssetId = assetId;
+            txt.FontFamily = result.Family;
+            CommitChange($"Apply font {result.Family}");
+            RefreshAll();
+            StatusMessage.Text = $"Installed & applied \"{result.Family}\"";
+        }
+        else
+        {
+            var newTxt = new TextObject
+            {
+                Name = result.Family,
+                Text = result.Family,
+                FontFamily = result.Family,
+                CustomFontAssetId = assetId,
+                FontSize = 78,
+                Bold = true,
+                X = _doc.Width * 0.5f,
+                Y = _doc.Height * 0.5f,
+                Width = Math.Min(_doc.Width * 0.7f, 560),
+                Height = 120,
+                Fill = BrushDefinition.Solid(ColorRgba.White)
+            };
+            _doc.Objects.Add(newTxt);
+            SelectSingle(newTxt.Id);
+            CommitChange($"Install font {result.Family}");
+            RefreshAll();
+            StatusMessage.Text = $"Installed \"{result.Family}\" & added preview text";
+        }
+    }
+
+    private void OnCanvasColorSampled(object? sender, ColorRgba col)
+    {
+        var hex = col.ToHex(false);
+        App.Database.AddRecentColor(hex);
+        var dp = new DataPackage(); dp.SetText(hex); Clipboard.SetContent(dp);
+
+        if (_targetedEyedropperCallback != null)
+        {
+            var cb = _targetedEyedropperCallback;
+            _targetedEyedropperCallback = null;
+            cb(col);
+            FloatingModeDone.Content = "Done";
+            ToolSelect_Click(this, new RoutedEventArgs());
+            StatusMessage.Text = $"Picked {hex} (also copied)";
+            return;
+        }
+
+        var obj = GetPrimarySelected();
+        if (obj is TextObject t) t.Fill = BrushDefinition.Solid(col);
+        else if (obj is ShapeObject s) s.Fill = BrushDefinition.Solid(col);
+        else if (obj is FrameObject f) f.FrameBorderColor = col;
+        else if (CanvasControl.ActiveTool == EditorTool.Eyedropper && CanvasControl.SelectedIds.Count == 0)
+        {
+            StatusMessage.Text = $"Copied {hex} to clipboard";
+            return;
+        }
+        CommitChange($"Sample color {hex}");
+        RefreshAll();
+        StatusMessage.Text = $"Applied & copied {hex}";
+    }
+
+    private void OnCanvasCropCommitted(object? sender, (ImageObject? Target, Rect2D CropNormalized, bool CropCanvas) args)
+    {
+        if (!args.CropCanvas && args.Target != null)
+        {
+            args.Target.CropNormalized = args.CropNormalized;
+            CommitChange("Crop image");
+        }
+        else if (args.CropCanvas)
+        {
+            float dx = args.CropNormalized.X, dy = args.CropNormalized.Y;
+            _doc.Width = Math.Max(64, (int)MathF.Round(args.CropNormalized.Width));
+            _doc.Height = Math.Max(64, (int)MathF.Round(args.CropNormalized.Height));
+            foreach (var o in _doc.Objects) { o.X -= dx; o.Y -= dy; }
+            CommitChange("Crop canvas");
+        }
+        FloatingModeDone.Content = "Done";
+        ToolSelect_Click(this, new RoutedEventArgs());
+        RefreshAll();
+        CanvasControl.FitCanvas();
+    }
+
+    private void OnMagicWandSeedClicked(object? sender, (ImageObject Img, int PixelX, int PixelY) args)
+    {
+        if (string.IsNullOrEmpty(args.Img.AssetId) || !_doc.Assets.TryGetValue(args.Img.AssetId, out var raw)) return;
+        using var bmp = SKBitmap.Decode(raw.Data);
+        if (bmp == null) return;
+        float tol = (float)WandTolSlider.Value;
+        bool contig = WandContigToggle.IsChecked == true;
+        _activeWandTarget = args.Img;
+        _activeWandSelection = MagicWandSelector.SelectRegion(bmp, args.PixelX, args.PixelY, tol, contig);
+        using var ovBmp = MagicWandSelector.BuildOverlayPreview(_activeWandSelection);
+        var ovImg = SKImage.FromBitmap(ovBmp);
+        var rect = SKRect.Create(args.Img.X - args.Img.Width * 0.5f, args.Img.Y - args.Img.Height * 0.5f, args.Img.Width, args.Img.Height);
+        CanvasControl.SetMagicWandOverlay(ovImg, rect);
+        StatusMessage.Text = $"Selected {_activeWandSelection.SelectedCount:N0} px (tolerance {tol:0})";
+    }
+
+    private void WandErase_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeWandSelection == null || _activeWandTarget == null || string.IsNullOrEmpty(_activeWandTarget.AssetId)) return;
+        if (!_doc.Assets.TryGetValue(_activeWandTarget.AssetId, out var raw)) return;
+        using var src = SKBitmap.Decode(raw.Data);
+        if (src == null) return;
+        using var erased = MagicWandSelector.ApplyErase(src, _activeWandSelection);
+        using var enc = SKImage.FromBitmap(erased).Encode(SKEncodedImageFormat.Png, 100);
+        _activeWandTarget.AssetId = _doc.AddAsset(enc.ToArray(), ".png");
+        CanvasControl.Renderer.InvalidateObjectCache(_activeWandTarget.Id);
+        WandClear_Click(sender, e);
+        CommitChange("Magic Wand erase");
+        RefreshAll();
+    }
+
+    private void WandExtract_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeWandSelection == null || _activeWandTarget == null || string.IsNullOrEmpty(_activeWandTarget.AssetId)) return;
+        if (!_doc.Assets.TryGetValue(_activeWandTarget.AssetId, out var raw)) return;
+        using var src = SKBitmap.Decode(raw.Data);
+        if (src == null) return;
+        using var ext = MagicWandSelector.ExtractSelection(src, _activeWandSelection);
+        using var enc = SKImage.FromBitmap(ext).Encode(SKEncodedImageFormat.Png, 100);
+        AddImageFromBytes(enc.ToArray(), $"{_activeWandTarget.Name}_cutout.png", _activeWandTarget.X + 24, _activeWandTarget.Y + 24);
+        WandClear_Click(sender, e);
+    }
+
+    private void WandClear_Click(object sender, RoutedEventArgs e)
+    {
+        _activeWandSelection = null;
+        _activeWandTarget = null;
+        CanvasControl.SetMagicWandOverlay(null, null);
+    }
+
+    private void OnPenPathCompleted(object? sender, (List<BezierNode> Nodes, bool Closed) args)
+    {
+        float minX = args.Nodes.Min(n => n.X), maxX = args.Nodes.Max(n => n.X);
+        float minY = args.Nodes.Min(n => n.Y), maxY = args.Nodes.Max(n => n.Y);
+        float w = Math.Max(20f, maxX - minX), h = Math.Max(20f, maxY - minY);
+        var norm = args.Nodes.Select(n => new BezierNode((n.X - minX) / w, (n.Y - minY) / h, n.InX / w, n.InY / h, n.OutX / w, n.OutY / h)).ToList();
+        var sh = new ShapeObject
+        {
+            Name = "Pen Path",
+            Kind = ShapeKind.CustomBezier,
+            BezierNodes = norm,
+            CloseCustomPath = args.Closed,
+            X = minX + w * 0.5f,
+            Y = minY + h * 0.5f,
+            Width = w,
+            Height = h,
+            Fill = args.Closed ? BrushDefinition.Linear(135, (0f, "#38BDF8"), (1f, "#8B5CF6")) : BrushDefinition.Solid(ColorRgba.Transparent),
+            Stroke = new StrokeEffect { Enabled = !args.Closed, Width = 4, Fill = BrushDefinition.SolidHex("#38BDF8") }
+        };
+        _doc.Objects.Add(sh);
+        SelectSingle(sh.Id);
+        CommitChange("Pen Bezier path");
+        ToolSelect_Click(this, new RoutedEventArgs());
+        RefreshAll();
     }
 
     private void ToolPan_Click(object sender, RoutedEventArgs e)
@@ -1614,9 +2150,32 @@ public sealed partial class MainWindow : Window
             CanvasControl.ResetActiveDrawingObject();
             StatusMessage.Text = "Next stroke starts a new drawing layer";
         }
+        else if (CanvasControl.ActiveTool == EditorTool.Crop)
+        {
+            FloatingModeDone.Content = "Done";
+            ToolSelect_Click(sender, e);
+        }
+        else if (CanvasControl.ActiveTool == EditorTool.Pen)
+        {
+            CanvasControl.UndoPenPoint();
+        }
     }
 
-    private void FloatingDone_Click(object sender, RoutedEventArgs e) => ToolSelect_Click(sender, e);
+    private void FloatingDone_Click(object sender, RoutedEventArgs e)
+    {
+        if (CanvasControl.ActiveTool == EditorTool.Crop)
+        {
+            CanvasControl.ApplyCrop();
+            return;
+        }
+        if (CanvasControl.ActiveTool == EditorTool.Pen)
+        {
+            CanvasControl.FinishPenPath(closed: false);
+            return;
+        }
+        FloatingModeDone.Content = "Done";
+        ToolSelect_Click(sender, e);
+    }
 
     private void SyncToolRail()
     {
@@ -1624,6 +2183,10 @@ public sealed partial class MainWindow : Window
         ToolDraw.IsChecked = CanvasControl.ActiveTool == EditorTool.Draw;
         ToolPersp.IsChecked = CanvasControl.ActiveTool == EditorTool.Perspective;
         ToolPan.IsChecked = CanvasControl.ActiveTool == EditorTool.Pan;
+        ToolEyedropper.IsChecked = CanvasControl.ActiveTool == EditorTool.Eyedropper;
+        ToolCrop.IsChecked = CanvasControl.ActiveTool == EditorTool.Crop;
+        ToolMagicWand.IsChecked = CanvasControl.ActiveTool == EditorTool.MagicWand;
+        ToolPen.IsChecked = CanvasControl.ActiveTool == EditorTool.Pen;
     }
 
     private void ZoomIn_Click(object sender, RoutedEventArgs e) => CanvasControl.SetZoom(CanvasControl.Zoom * 1.2f);
@@ -1636,7 +2199,7 @@ public sealed partial class MainWindow : Window
         _doc.ShowGrid = !_doc.ShowGrid;
         MenuGrid.IsChecked = _doc.ShowGrid;
         BtnGrid.IsChecked = _doc.ShowGrid;
-        CanvasControl.InvalidateCanvas();
+        CanvasControl.InvalidateCanvas(interactive: false, preserveSnapshot: true);
     }
 
     private void ToggleGuides_Click(object sender, RoutedEventArgs e) => _doc.ShowGuides = MenuGuides.IsChecked;
@@ -1656,50 +2219,161 @@ public sealed partial class MainWindow : Window
 
     // === Layers Panel ===
 
+    private void UpdateLayerRowName(SceneObject obj)
+    {
+        foreach (var item in LayersList.Items)
+        {
+            if (item is ListViewItem lvi && lvi.Tag is string id && id == obj.Id && lvi.Content is Grid row)
+            {
+                if (row.Children.Count > 2 && row.Children[2] is TextBlock tb)
+                    tb.Text = obj.Name;
+                break;
+            }
+        }
+    }
+
+    private void LayerSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        bool filtering = !string.IsNullOrWhiteSpace(LayerSearchBox.Text);
+        LayersList.CanReorderItems = !filtering;
+        LayersList.CanDragItems = !filtering;
+        RebuildLayersList();
+    }
+
+    private void LayersList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        if (!string.IsNullOrWhiteSpace(LayerSearchBox.Text)) return;
+        var reordered = new List<SceneObject>();
+        for (int i = LayersList.Items.Count - 1; i >= 0; i--)
+        {
+            if (LayersList.Items[i] is ListViewItem lvi && lvi.Tag is string id)
+            {
+                var obj = _doc.Objects.FirstOrDefault(o => o.Id == id);
+                if (obj != null) reordered.Add(obj);
+            }
+        }
+        if (reordered.Count == _doc.Objects.Count)
+        {
+            _doc.Objects.Clear();
+            _doc.Objects.AddRange(reordered);
+            CommitChange("Reorder layers");
+            CanvasControl.InvalidateCanvas();
+        }
+    }
+
     private void RebuildLayersList()
     {
         _syncingLayers = true;
         LayersList.Items.Clear();
         LayerCountText.Text = _doc.Objects.Count.ToString();
+        var filter = (LayerSearchBox?.Text ?? "").Trim();
 
         for (int i = _doc.Objects.Count - 1; i >= 0; i--)
         {
             var obj = _doc.Objects[i];
-            var row = new Grid { ColumnSpacing = 6, Padding = new Thickness(4, 2, 2, 2), Tag = obj.Id };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+            if (!string.IsNullOrEmpty(filter) &&
+                !obj.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) &&
+                !obj.ObjectType.ToString().Contains(filter, StringComparison.OrdinalIgnoreCase))
+                continue;
 
-            var typeIcon = new TextBlock
+            var row = new Grid { ColumnSpacing = 5, Padding = new Thickness(3, 2, 2, 2), Tag = obj.Id };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+
+            // Cached miniature thumbnail (only re-rendered when THIS specific layer changes!)
+            UIElement thumbEl;
+            var thumbKey = ComputeLayerThumbKey(obj);
+            Microsoft.UI.Xaml.Media.Imaging.BitmapImage? cachedBi = null;
+            if (_layerThumbCache.TryGetValue(obj.Id, out var entry) && entry.Key == thumbKey)
             {
-                Text = obj.ObjectType switch
+                cachedBi = entry.Img;
+            }
+            else
+            {
+                var thumbBytes = CanvasControl.Renderer.RenderObjectThumbnailBytes(_doc, obj, 24);
+                if (thumbBytes != null && thumbBytes.Length > 0)
                 {
-                    SceneObjectType.Text => "T",
-                    SceneObjectType.Shape => "◆",
-                    SceneObjectType.Image => "▣",
-                    SceneObjectType.Sticker => "★",
-                    SceneObjectType.Drawing => "✎",
-                    _ => "▣"
-                },
-                FontSize = 12, Opacity = obj.Visible ? 0.9 : 0.35, VerticalAlignment = VerticalAlignment.Center
-            };
-            var nameTb = new TextBlock
+                    cachedBi = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+                    using var ms = new MemoryStream(thumbBytes);
+                    cachedBi.SetSource(ms.AsRandomAccessStream());
+                    _layerThumbCache[obj.Id] = (thumbKey, cachedBi);
+                }
+            }
+            if (cachedBi != null)
             {
-                Text = obj.Name,
-                FontSize = 12,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Opacity = obj.Visible ? 1 : 0.45,
-                VerticalAlignment = VerticalAlignment.Center
+                thumbEl = new Image { Source = cachedBi, Width = 22, Height = 22, Stretch = Stretch.Uniform, Opacity = obj.Visible ? 1 : 0.35 };
+            }
+            else
+            {
+                thumbEl = new TextBlock
+                {
+                    Text = obj.ObjectType switch { SceneObjectType.Text => "T", SceneObjectType.Shape => "◆", SceneObjectType.Image => "▣", SceneObjectType.Sticker => "★", SceneObjectType.Drawing => "✎", SceneObjectType.Frame => "▭", _ => "▤" },
+                    FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                };
+            }
+
+            var tagHex = obj.ColorTag switch
+            {
+                "Red" => "#EF4444", "Orange" => "#F97316", "Green" => "#10B981", "Blue" => "#3B82F6", "Purple" => "#A855F7", _ => null
             };
+            var tagDot = new Border
+            {
+                Width = 6, Height = 6, CornerRadius = new CornerRadius(3),
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = tagHex != null ? new SolidColorBrush(EditorDialogs.ToWinUIColor(ColorRgba.FromHex(tagHex))) : new SolidColorBrush(Microsoft.UI.Colors.Transparent)
+            };
+
+            UIElement nameEl;
+            if (_renamingLayerId == obj.Id)
+            {
+                var rBox = new TextBox { Text = obj.Name, Height = 22, MinHeight = 22, Padding = new Thickness(4, 0, 4, 0), FontSize = 11.5 };
+                void FinishRename() { if (!string.IsNullOrWhiteSpace(rBox.Text)) obj.Name = rBox.Text.Trim(); _renamingLayerId = null; CommitChange("Rename layer"); RebuildLayersList(); }
+                rBox.KeyDown += (_, e) => { if (e.Key == VirtualKey.Enter) FinishRename(); else if (e.Key == VirtualKey.Escape) { _renamingLayerId = null; RebuildLayersList(); } };
+                rBox.LostFocus += (_, _) => { if (_renamingLayerId == obj.Id) FinishRename(); };
+                rBox.Loaded += (_, _) => { rBox.Focus(FocusState.Programmatic); rBox.SelectAll(); };
+                nameEl = rBox;
+            }
+            else
+            {
+                var nameTb = new TextBlock
+                {
+                    Text = obj.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
+                    Opacity = obj.Visible ? 1 : 0.45, VerticalAlignment = VerticalAlignment.Center
+                };
+                nameTb.DoubleTapped += (_, e) => { _renamingLayerId = obj.Id; e.Handled = true; RebuildLayersList(); };
+                nameEl = nameTb;
+            }
+
             var eyeBtn = new Button
             {
                 Content = new FontIcon { Glyph = obj.Visible ? "\uE7B3" : "\uED1A", FontSize = 11 },
                 Padding = new Thickness(2), Width = 22, Height = 22, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent)
             };
+            ToolTipService.SetToolTip(eyeBtn, "Click: Hide/Show • Alt+Click: Solo");
             eyeBtn.Click += (_, _) =>
             {
-                obj.Visible = !obj.Visible;
+                bool alt = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+                if (alt)
+                {
+                    if (_soloLayerId == obj.Id)
+                    {
+                        foreach (var o in _doc.Objects) o.Visible = _preSoloHiddenIds == null || !_preSoloHiddenIds.Contains(o.Id);
+                        _soloLayerId = null; _preSoloHiddenIds = null;
+                    }
+                    else
+                    {
+                        _preSoloHiddenIds = _doc.Objects.Where(o => !o.Visible).Select(o => o.Id).ToList();
+                        _soloLayerId = obj.Id;
+                        foreach (var o in _doc.Objects) o.Visible = o.Id == obj.Id;
+                    }
+                }
+                else
+                {
+                    obj.Visible = !obj.Visible;
+                }
                 CommitChange("Toggle layer visibility");
                 RefreshAll();
             };
@@ -1715,22 +2389,42 @@ public sealed partial class MainWindow : Window
                 RefreshAll();
             };
 
-            Grid.SetColumn(typeIcon, 0);
-            Grid.SetColumn(nameTb, 1);
-            Grid.SetColumn(eyeBtn, 2);
-            Grid.SetColumn(lockBtn, 3);
-            row.Children.Add(typeIcon);
-            row.Children.Add(nameTb);
+            Grid.SetColumn((FrameworkElement)thumbEl, 0);
+            Grid.SetColumn(tagDot, 1);
+            Grid.SetColumn((FrameworkElement)nameEl, 2);
+            Grid.SetColumn(eyeBtn, 3);
+            Grid.SetColumn(lockBtn, 4);
+            row.Children.Add(thumbEl);
+            row.Children.Add(tagDot);
+            row.Children.Add(nameEl);
             row.Children.Add(eyeBtn);
             row.Children.Add(lockBtn);
 
-            var lvi = new ListViewItem { Content = row, Tag = obj.Id, Padding = new Thickness(2, 1, 2, 1), MinHeight = 28 };
+            var lvi = new ListViewItem { Content = row, Tag = obj.Id, Padding = new Thickness(2, 1, 2, 1), MinHeight = 30 };
             LayersList.Items.Add(lvi);
             if (CanvasControl.SelectedIds.Contains(obj.Id))
                 LayersList.SelectedItems.Add(lvi);
         }
         _syncingLayers = false;
+        // Prune deleted layer thumbnails to keep memory tiny
+        if (_layerThumbCache.Count > _doc.Objects.Count + 8)
+        {
+            var live = new HashSet<string>(_doc.Objects.Select(o => o.Id));
+            foreach (var k in _layerThumbCache.Keys.Where(id => !live.Contains(id)).ToList())
+                _layerThumbCache.Remove(k);
+        }
     }
+
+    private static string ComputeLayerThumbKey(SceneObject obj) => obj switch
+    {
+        TextObject t => $"T|{t.Text}|{t.FontFamily}|{t.CustomFontAssetId}|{t.FontSize:F0}|{t.Bold}|{t.Italic}|{t.Fill.SolidColor.ToHex()}|{t.Fill.Kind}",
+        ShapeObject s => $"S|{s.Kind}|{s.Width:F0}x{s.Height:F0}|{s.Fill.SolidColor.ToHex()}|{s.Fill.Kind}|{s.CornerRadius:F0}|{s.RingThicknessNormalized:F2}",
+        ImageObject i => $"I|{i.AssetId}|{i.EraseMaskAssetId}|{i.ChromaKey.Enabled}|{i.CircularCrop}|{i.CornerRadius:F0}",
+        FrameObject f => $"F|{f.Kind}|{f.ImageAssetId}|{f.FrameBorderColor.ToHex()}|{f.CornerRadius:F0}",
+        StickerObject st => $"ST|{st.StickerId}|{st.EmojiText}|{st.AssetId}|{st.UseTint}",
+        DrawingObject d => $"D|{d.Strokes.Count}|{d.SymmetryMode}",
+        _ => $"{obj.ObjectType}|{obj.Width:F0}x{obj.Height:F0}|{obj.Opacity:F1}"
+    };
 
     private void SyncLayerSelectionFromCanvas()
     {
@@ -1804,22 +2498,299 @@ public sealed partial class MainWindow : Window
                 var o = _doc.FindObjectById(id);
                 if (o != null && !o.Locked) { o.X += dx; o.Y += dy; }
             }
-            CommitChange("Nudge layer", "nudge");
-            CanvasControl.InvalidateCanvas();
+            CommitPreview("Nudge layer", "nudge");
+            CanvasControl.InvalidateCanvas(interactive: true);
             e.Handled = true;
             return;
         }
 
+        if (!ctrl && e.Key == VirtualKey.F) { AddFrame_Click(sender, e); e.Handled = true; return; }
+        if (!ctrl && e.Key == VirtualKey.I) { ToolEyedropper_Click(sender, e); e.Handled = true; return; }
+        if (!ctrl && e.Key == VirtualKey.C) { ToolCrop_Click(sender, e); e.Handled = true; return; }
+        if (!ctrl && e.Key == VirtualKey.W) { ToolMagicWand_Click(sender, e); e.Handled = true; return; }
+        if (!ctrl && e.Key == VirtualKey.B) { OpenTemplates_Click(sender, e); e.Handled = true; return; }
+        if (!ctrl && e.Key == VirtualKey.P) { ToolPen_Click(sender, e); e.Handled = true; return; }
+        if (e.Key == VirtualKey.Enter && CanvasControl.ActiveTool == EditorTool.Crop) { CanvasControl.ApplyCrop(); e.Handled = true; return; }
+        if (e.Key == VirtualKey.Enter && CanvasControl.ActiveTool == EditorTool.Pen) { CanvasControl.FinishPenPath(false); e.Handled = true; return; }
+        if (e.Key == VirtualKey.Back && CanvasControl.ActiveTool == EditorTool.Pen) { CanvasControl.UndoPenPoint(); e.Handled = true; return; }
+
         if (ctrl && e.Key == VirtualKey.C) { Copy_Click(sender, e); e.Handled = true; }
         else if (ctrl && e.Key == VirtualKey.X) { Cut_Click(sender, e); e.Handled = true; }
+        else if (ctrl && shift && e.Key == VirtualKey.V) { PasteInPlace_Click(sender, e); e.Handled = true; }
         else if (ctrl && e.Key == VirtualKey.V) { Paste_Click(sender, e); e.Handled = true; }
         else if (ctrl && e.Key == VirtualKey.D) { Duplicate_Click(sender, e); e.Handled = true; }
+        else if (ctrl && e.Key == VirtualKey.H) { FindReplace_Click(sender, e); e.Handled = true; }
+        else if (ctrl && e.Key == VirtualKey.K) { CommandPalette_Click(sender, e); e.Handled = true; }
         else if (ctrl && e.Key == VirtualKey.Z) { Undo_Click(sender, e); e.Handled = true; }
         else if (ctrl && e.Key == VirtualKey.Y) { Redo_Click(sender, e); e.Handled = true; }
         else if (ctrl && e.Key == VirtualKey.T) { NewTab_Click(sender, e); e.Handled = true; }
         else if (ctrl && e.Key == VirtualKey.W) { CloseActiveTab_Click(sender, e); e.Handled = true; }
         else if (ctrl && e.Key == VirtualKey.Add) { ZoomIn_Click(sender, e); e.Handled = true; }
         else if (ctrl && e.Key == VirtualKey.Subtract) { ZoomOut_Click(sender, e); e.Handled = true; }
+    }
+
+    // === Phase A/B/C Studio Actions ===
+
+    private async Task CheckAutoSaveRecoveryAsync()
+    {
+        try
+        {
+            var entries = App.Database.GetAutoSaves();
+            var valid = new List<AutoSaveEntry>();
+            foreach (var entry in entries)
+            {
+                if (File.Exists(entry.RecoveryPath)) valid.Add(entry);
+                else App.Database.DeleteAutoSave(entry.DocId);
+            }
+            if (valid.Count == 0) return;
+            var picked = await EditorDialogs.ShowRecoveryDialogAsync(RootGrid.XamlRoot, valid);
+            if (picked != null && File.Exists(picked.RecoveryPath))
+            {
+                var doc = ImagenidProjectSerializer.Load(picked.RecoveryPath);
+                AddNewTab(doc, picked.OriginalPath);
+                StatusMessage.Text = $"Recovered \"{doc.Metadata.Title}\"";
+            }
+            foreach (var v in valid)
+            {
+                App.Database.DeleteAutoSave(v.DocId);
+                try { if (File.Exists(v.RecoveryPath)) File.Delete(v.RecoveryPath); } catch { }
+            }
+        }
+        catch { }
+    }
+
+    private void PasteInPlace_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_clipboardObjectJson)) { Paste_Click(sender, e); return; }
+        try
+        {
+            var payload = JsonSerializer.Deserialize<ClipboardPayload>(_clipboardObjectJson, DocumentJson.Options);
+            if (payload == null) return;
+            var pastedIds = new List<string>();
+            foreach (var objJson in payload.ObjectsJson)
+            {
+                var copy = JsonSerializer.Deserialize<SceneObject>(objJson, DocumentJson.Options)?.CloneWithNewIds();
+                if (copy == null) continue;
+                _doc.Objects.Add(copy);
+                pastedIds.Add(copy.Id);
+            }
+            CanvasControl.SelectedIds.Clear();
+            foreach (var id in pastedIds) CanvasControl.SelectedIds.Add(id);
+            CommitChange("Paste in place");
+            RefreshAll();
+        }
+        catch { }
+    }
+
+    private void CopyStyle_Click(object sender, RoutedEventArgs e)
+    {
+        var obj = GetPrimarySelected();
+        if (obj == null) return;
+        _copiedStyleJson = JsonSerializer.Serialize<SceneObject>(obj, DocumentJson.CompactOptions);
+        StatusMessage.Text = $"Copied style from \"{obj.Name}\"";
+    }
+
+    private void PasteStyle_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_copiedStyleJson) || CanvasControl.SelectedIds.Count == 0) return;
+        var src = JsonSerializer.Deserialize<SceneObject>(_copiedStyleJson, DocumentJson.CompactOptions);
+        if (src == null) return;
+        foreach (var id in CanvasControl.SelectedIds)
+        {
+            var dst = _doc.FindObjectById(id);
+            if (dst != null && !dst.Locked) ApplyCopiedStyle(src, dst, copyTextProps: true);
+        }
+        CommitChange("Paste style");
+        RefreshAll();
+    }
+
+    private static void ApplyCopiedStyle(SceneObject src, SceneObject dst, bool copyTextProps)
+    {
+        dst.Opacity = src.Opacity;
+        dst.BlendMode = src.BlendMode;
+        dst.Shadow = JsonSerializer.Deserialize<ShadowEffect>(JsonSerializer.Serialize(src.Shadow, DocumentJson.CompactOptions), DocumentJson.CompactOptions)!;
+        dst.InnerShadow = JsonSerializer.Deserialize<InnerShadowEffect>(JsonSerializer.Serialize(src.InnerShadow, DocumentJson.CompactOptions), DocumentJson.CompactOptions)!;
+        dst.Stroke = JsonSerializer.Deserialize<StrokeEffect>(JsonSerializer.Serialize(src.Stroke, DocumentJson.CompactOptions), DocumentJson.CompactOptions)!;
+        dst.Emboss = JsonSerializer.Deserialize<EmbossEffect>(JsonSerializer.Serialize(src.Emboss, DocumentJson.CompactOptions), DocumentJson.CompactOptions)!;
+        dst.ThreeD = JsonSerializer.Deserialize<ThreeDSettings>(JsonSerializer.Serialize(src.ThreeD, DocumentJson.CompactOptions), DocumentJson.CompactOptions)!;
+
+        if (copyTextProps && src is TextObject st && dst is TextObject dt)
+        {
+            dt.FontFamily = st.FontFamily;
+            dt.FontSize = st.FontSize;
+            dt.Bold = st.Bold;
+            dt.Italic = st.Italic;
+            dt.Underline = st.Underline;
+            dt.Strikethrough = st.Strikethrough;
+            dt.AllCaps = st.AllCaps;
+            dt.Fill = st.Fill.Clone();
+            dt.Background = JsonSerializer.Deserialize<TextBackgroundEffect>(JsonSerializer.Serialize(st.Background, DocumentJson.CompactOptions), DocumentJson.CompactOptions)!;
+            dt.Reflection = JsonSerializer.Deserialize<ReflectionEffect>(JsonSerializer.Serialize(st.Reflection, DocumentJson.CompactOptions), DocumentJson.CompactOptions)!;
+        }
+        else if (src is ShapeObject ss && dst is ShapeObject ds)
+        {
+            ds.Fill = ss.Fill.Clone();
+        }
+    }
+
+    private async void FindReplace_Click(object sender, RoutedEventArgs e)
+    {
+        var req = await EditorDialogs.ShowFindReplaceDialogAsync(RootGrid.XamlRoot);
+        if (req == null) return;
+        int n = ReplaceTextAcrossDocument(req.Value.Find, req.Value.Replace, req.Value.MatchCase);
+        StatusMessage.Text = $"Replaced text in {n} layer(s)";
+    }
+
+    private int ReplaceTextAcrossDocument(string find, string replace, bool matchCase)
+    {
+        if (string.IsNullOrEmpty(find)) return 0;
+        var cmp = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        int changed = 0;
+        foreach (var t in _doc.Objects.OfType<TextObject>())
+        {
+            var updated = t.Text.Replace(find, replace, cmp);
+            if (updated != t.Text) { t.Text = updated; changed++; }
+        }
+        if (changed > 0) { CommitChange("Find & replace text"); RefreshAll(); }
+        return changed;
+    }
+
+    private async void StepAndRepeat_Click(object sender, RoutedEventArgs e)
+    {
+        var src = GetPrimarySelected();
+        if (src == null) { StatusMessage.Text = "Select a layer first."; return; }
+        var req = await EditorDialogs.ShowStepAndRepeatDialogAsync(RootGrid.XamlRoot);
+        if (req == null) return;
+
+        var added = new List<string>();
+        if (req.Value.Radial)
+        {
+            int count = req.Value.RowsOrCount;
+            float radius = req.Value.SpacingXOrRadius;
+            for (int i = 0; i < count; i++)
+            {
+                float angle = i * (360f / count) * MathF.PI / 180f;
+                var clone = src.CloneWithNewIds();
+                clone.X = src.X + MathF.Cos(angle) * radius;
+                clone.Y = src.Y + MathF.Sin(angle) * radius;
+                clone.Rotation = (i * 360f / count) % 360f;
+                _doc.Objects.Add(clone);
+                added.Add(clone.Id);
+            }
+        }
+        else
+        {
+            for (int r = 0; r < req.Value.RowsOrCount; r++)
+            {
+                for (int c = 0; c < req.Value.Cols; c++)
+                {
+                    if (r == 0 && c == 0) continue;
+                    var clone = src.CloneWithNewIds();
+                    clone.X = src.X + c * req.Value.SpacingXOrRadius;
+                    clone.Y = src.Y + r * req.Value.SpacingY;
+                    _doc.Objects.Add(clone);
+                    added.Add(clone.Id);
+                }
+            }
+        }
+        CommitChange("Step & repeat pattern");
+        RefreshAll();
+        StatusMessage.Text = $"Created {added.Count} patterned copies";
+    }
+
+    private void ApplyBooleanOp(IReadOnlyList<ShapeObject> shapes, BooleanShapeOp op)
+    {
+        var result = ShapeBooleanOps.Combine(shapes, op);
+        if (result == null) { StatusMessage.Text = "Boolean operation failed on selected shapes."; return; }
+        foreach (var sh in shapes) _doc.RemoveObjectById(sh.Id);
+        _doc.Objects.Add(result);
+        SelectSingle(result.Id);
+        CommitChange($"Boolean {op}");
+        RefreshAll();
+    }
+
+    private void MergeSelected_Click(object sender, RoutedEventArgs e) => MergeSelectedLayers();
+
+    private void MergeSelectedLayers()
+    {
+        var selected = _doc.Objects.Where(o => CanvasControl.SelectedIds.Contains(o.Id)).ToList();
+        if (selected.Count < 2) return;
+        RasterizeLayersToImage(selected, "Merged Layer");
+    }
+
+    private void FlattenGroup(GroupObject grp)
+    {
+        RasterizeLayersToImage([grp], $"{grp.Name} (Flat)");
+    }
+
+    private void RasterizeLayersToImage(IReadOnlyList<SceneObject> objects, string name)
+    {
+        var tempDoc = new ProjectDocument { Width = _doc.Width, Height = _doc.Height, Background = new CanvasBackground { IsTransparent = true }, Assets = _doc.Assets };
+        foreach (var o in objects) tempDoc.Objects.Add(o);
+        var png = ProjectExporter.RenderToBytes(tempDoc, new ExportOptions { Format = ExportImageFormat.Png, Width = _doc.Width, Height = _doc.Height, TransparentBackground = true });
+        var assetId = _doc.AddAsset(png, ".png");
+        foreach (var o in objects) _doc.Objects.Remove(o);
+        var merged = new ImageObject { Name = name, AssetId = assetId, X = _doc.Width * 0.5f, Y = _doc.Height * 0.5f, Width = _doc.Width, Height = _doc.Height };
+        _doc.Objects.Add(merged);
+        SelectSingle(merged.Id);
+        CommitChange($"Flatten to {name}");
+        RefreshAll();
+    }
+
+    private async void BatchExport_Click(object sender, RoutedEventArgs e)
+    {
+        var msg = await EditorDialogs.ShowBatchExportDialogAsync(RootGrid.XamlRoot, this, _doc, _tabs);
+        if (!string.IsNullOrEmpty(msg)) StatusMessage.Text = msg;
+    }
+
+    private void AddCenterGuides_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_doc.VerticalGuides.Contains(_doc.Width * 0.5f)) _doc.VerticalGuides.Add(_doc.Width * 0.5f);
+        if (!_doc.HorizontalGuides.Contains(_doc.Height * 0.5f)) _doc.HorizontalGuides.Add(_doc.Height * 0.5f);
+        CommitChange("Add center guides");
+        CanvasControl.InvalidateCanvas(interactive: false, preserveSnapshot: true);
+    }
+
+    private void ClearGuides_Click(object sender, RoutedEventArgs e)
+    {
+        _doc.VerticalGuides.Clear();
+        _doc.HorizontalGuides.Clear();
+        CommitChange("Clear guides");
+        CanvasControl.InvalidateCanvas(interactive: false, preserveSnapshot: true);
+    }
+
+    private async void CommandPalette_Click(object sender, RoutedEventArgs e)
+    {
+        var cmds = new List<PaletteCommand>
+        {
+            new("New Blank Tab", "File", "Ctrl+T", () => NewTab_Click(sender, e)),
+            new("New Project Dialog", "File", "Ctrl+N", () => NewProject_Click(sender, e)),
+            new("Open Project...", "File", "Ctrl+O", () => OpenProject_Click(sender, e)),
+            new("Save Project", "File", "Ctrl+S", () => SaveProject_Click(sender, e)),
+            new("Export Image / PDF / ICO...", "File", "Ctrl+E", () => Export_Click(sender, e)),
+            new("Batch Export (Sizes / Tabs)...", "File", "", () => BatchExport_Click(sender, e)),
+            new("Add Text", "Object", "", () => AddText_Click(sender, e)),
+            new("Add 3D Text", "Object", "", () => Add3DText_Click(sender, e)),
+            new("Add Shape", "Object", "", () => AddShape_Click(sender, e)),
+            new("Add Sticker / Emoji...", "Object", "", () => AddSticker_Click(sender, e)),
+            new("Import Image...", "Object", "", () => ImportImage_Click(sender, e)),
+            new("Find & Replace Text...", "Edit", "Ctrl+H", () => FindReplace_Click(sender, e)),
+            new("Copy Style", "Edit", "", () => CopyStyle_Click(sender, e)),
+            new("Paste Style", "Edit", "", () => PasteStyle_Click(sender, e)),
+            new("Paste in Place", "Edit", "Ctrl+Shift+V", () => PasteInPlace_Click(sender, e)),
+            new("Step & Repeat Pattern...", "Object", "", () => StepAndRepeat_Click(sender, e)),
+            new("Merge Selected Layers", "Object", "", () => MergeSelected_Click(sender, e)),
+            new("Remove Background / Eraser...", "Image", "", () => RemoveBg_Click(sender, e)),
+            new("Resize / Magic Resize Canvas...", "Image", "", () => ResizeCanvas_Click(sender, e)),
+            new("Add Center Guides", "View", "", () => AddCenterGuides_Click(sender, e)),
+            new("Clear Guides", "View", "", () => ClearGuides_Click(sender, e)),
+            new("Toggle Grid Overlay", "View", "", () => ToggleGrid_Click(sender, e)),
+            new("Fit Canvas", "View", "Ctrl+0", () => FitCanvas_Click(sender, e)),
+            new("Actual Size (100%)", "View", "Ctrl+1", () => ActualSize_Click(sender, e)),
+            new("Toggle Light / Dark Theme", "View", "", () => ToggleTheme_Click(sender, e)),
+            new("Open Settings / MCP", "Settings", "", () => OpenSettings_Click(sender, e))
+        };
+        await CommandPaletteDialog.ShowAsync(RootGrid.XamlRoot, cmds);
     }
 
     private async Task QuickEditTextAsync(TextObject txt)

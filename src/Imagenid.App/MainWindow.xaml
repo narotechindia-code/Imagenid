@@ -93,6 +93,7 @@
                         <MenuFlyoutItem Text="Save As..." Click="SaveProjectAs_Click"><MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Key="S" Modifiers="Control,Shift" /></MenuFlyoutItem.KeyboardAccelerators></MenuFlyoutItem>
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem Text="Export..." Click="Export_Click"><MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Key="E" Modifiers="Control" /></MenuFlyoutItem.KeyboardAccelerators></MenuFlyoutItem>
+                        <MenuFlyoutItem Text="Batch Export (Sizes / Tabs)..." Click="BatchExport_Click" />
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem Text="Close Tab" Click="CloseActiveTab_Click"><MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Key="W" Modifiers="Control" /></MenuFlyoutItem.KeyboardAccelerators></MenuFlyoutItem>
                         <MenuFlyoutItem Text="Exit" Click="Exit_Click" />
@@ -105,6 +106,10 @@
                         <MenuFlyoutItem Text="Cut" Click="Cut_Click"><MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Key="X" Modifiers="Control" /></MenuFlyoutItem.KeyboardAccelerators></MenuFlyoutItem>
                         <MenuFlyoutItem Text="Copy" Click="Copy_Click"><MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Key="C" Modifiers="Control" /></MenuFlyoutItem.KeyboardAccelerators></MenuFlyoutItem>
                         <MenuFlyoutItem Text="Paste" Click="Paste_Click"><MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Key="V" Modifiers="Control" /></MenuFlyoutItem.KeyboardAccelerators></MenuFlyoutItem>
+                        <MenuFlyoutItem Text="Paste in Place" Click="PasteInPlace_Click"><MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Key="V" Modifiers="Control,Shift" /></MenuFlyoutItem.KeyboardAccelerators></MenuFlyoutItem>
+                        <MenuFlyoutItem Text="Copy Style" Click="CopyStyle_Click" />
+                        <MenuFlyoutItem Text="Paste Style" Click="PasteStyle_Click" />
+                        <MenuFlyoutItem Text="Find &amp; Replace Text..." Click="FindReplace_Click"><MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Key="H" Modifiers="Control" /></MenuFlyoutItem.KeyboardAccelerators></MenuFlyoutItem>
                         <MenuFlyoutItem Text="Duplicate" Click="Duplicate_Click"><MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Key="D" Modifiers="Control" /></MenuFlyoutItem.KeyboardAccelerators></MenuFlyoutItem>
                         <MenuFlyoutItem Text="Delete" Click="Delete_Click" />
                         <MenuFlyoutSeparator />
@@ -123,6 +128,7 @@
                         <MenuFlyoutItem Text="Remove Background / Eraser..." Click="RemoveBg_Click" />
                         <MenuFlyoutItem Text="Perspective Editing" Click="TogglePerspective_Click" />
                         <MenuFlyoutItem Text="Import Custom Font (.ttf/.otf)..." Click="ImportFont_Click" />
+                        <MenuFlyoutItem Text="Install Google Fonts..." Click="OpenGoogleFonts_Click" />
                     </MenuBarItem>
 
                     <MenuBarItem Title="Object">
@@ -130,6 +136,8 @@
                         <MenuFlyoutItem Text="Add 3D Text" Click="Add3DText_Click" />
                         <MenuFlyoutItem Text="Add Shape" Click="AddShape_Click" />
                         <MenuFlyoutItem Text="Add Sticker / Emoji..." Click="AddSticker_Click" />
+                        <MenuFlyoutItem Text="Add Photo Frame" Click="AddFrame_Click" />
+                        <MenuFlyoutItem Text="Templates &amp; Brand Kit..." Click="OpenTemplates_Click" />
                         <MenuFlyoutItem Text="Add Image..." Click="ImportImage_Click" />
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem Text="Bring Forward" Click="BringForward_Click" />
@@ -145,6 +153,8 @@
                         <MenuFlyoutItem Text="Align Bottom" Click="AlignBottom_Click" />
                         <MenuFlyoutItem Text="Distribute Horizontally" Click="DistributeH_Click" />
                         <MenuFlyoutItem Text="Distribute Vertically" Click="DistributeV_Click" />
+                        <MenuFlyoutItem Text="Step &amp; Repeat Pattern..." Click="StepAndRepeat_Click" />
+                        <MenuFlyoutItem Text="Merge Selected Layers" Click="MergeSelected_Click" />
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem Text="Lock / Unlock" Click="ToggleLock_Click" />
                         <MenuFlyoutItem Text="Hide / Show" Click="ToggleVisible_Click" />
@@ -159,7 +169,10 @@
                         <ToggleMenuFlyoutItem x:Name="MenuGrid" Text="Grid Overlay" Click="ToggleGrid_Click" />
                         <ToggleMenuFlyoutItem x:Name="MenuGuides" Text="Smart Guides" IsChecked="True" Click="ToggleGuides_Click" />
                         <ToggleMenuFlyoutItem x:Name="MenuSnapGrid" Text="Snap to Grid" Click="ToggleSnapGrid_Click" />
+                        <MenuFlyoutItem Text="Add Center Guides" Click="AddCenterGuides_Click" />
+                        <MenuFlyoutItem Text="Clear Guides" Click="ClearGuides_Click" />
                         <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Text="Command Palette..." Click="CommandPalette_Click"><MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Key="K" Modifiers="Control" /></MenuFlyoutItem.KeyboardAccelerators></MenuFlyoutItem>
                         <MenuFlyoutItem Text="Toggle Light / Dark Theme" Click="ToggleTheme_Click" />
                     </MenuBarItem>
 
@@ -235,20 +248,33 @@
                 <ColumnDefinition Width="304" />
             </Grid.ColumnDefinitions>
 
-            <!-- Left Tool Rail -->
+            <!-- Left Tool Rail (16 tools, scrollable for compact laptop displays) -->
             <Border Grid.Column="0" BorderThickness="0,0,1,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="4,6">
-                <StackPanel Spacing="4" HorizontalAlignment="Center">
-                    <ToggleButton x:Name="ToolSelect" IsChecked="True" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Select &amp; Transform (V)" Click="ToolSelect_Click"><FontIcon Glyph="&#xE8B0;" FontSize="16" /></ToggleButton>
-                    <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Add Text" Click="AddText_Click"><TextBlock Text="T" FontSize="18" FontWeight="Bold" /></Button>
-                    <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Add 3D Text" Click="Add3DText_Click"><TextBlock Text="3D" FontSize="12" FontWeight="Bold" /></Button>
-                    <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Add Shape" Click="AddShape_Click"><FontIcon Glyph="&#xF158;" FontSize="16" /></Button>
-                    <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Stickers &amp; Emoji" Click="AddSticker_Click"><FontIcon Glyph="&#xE734;" FontSize="16" /></Button>
-                    <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Import Image" Click="ImportImage_Click"><FontIcon Glyph="&#xE91B;" FontSize="16" /></Button>
-                    <ToggleButton x:Name="ToolDraw" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Freehand Drawing" Click="ToolDraw_Click"><FontIcon Glyph="&#xEE56;" FontSize="16" /></ToggleButton>
-                    <ToggleButton x:Name="ToolPersp" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="4-Point Perspective" Click="TogglePerspective_Click"><FontIcon Glyph="&#xE7A8;" FontSize="16" /></ToggleButton>
-                    <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Background Removal / Eraser" Click="RemoveBg_Click"><FontIcon Glyph="&#xE75C;" FontSize="16" /></Button>
-                    <ToggleButton x:Name="ToolPan" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Pan Canvas (Space+Drag)" Click="ToolPan_Click"><FontIcon Glyph="&#xE7C2;" FontSize="16" /></ToggleButton>
-                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="4" HorizontalAlignment="Center">
+                        <ToggleButton x:Name="ToolSelect" IsChecked="True" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Select &amp; Transform (V)" Click="ToolSelect_Click"><FontIcon Glyph="&#xE8B0;" FontSize="16" /></ToggleButton>
+                        <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Add Text" Click="AddText_Click"><TextBlock Text="T" FontSize="18" FontWeight="Bold" /></Button>
+                        <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Add 3D Text" Click="Add3DText_Click"><TextBlock Text="3D" FontSize="12" FontWeight="Bold" /></Button>
+                        <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Add Shape" Click="AddShape_Click"><FontIcon Glyph="&#xF158;" FontSize="16" /></Button>
+                        <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Stickers &amp; Emoji" Click="AddSticker_Click"><FontIcon Glyph="&#xE734;" FontSize="16" /></Button>
+                        <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Import Image" Click="ImportImage_Click"><FontIcon Glyph="&#xE91B;" FontSize="16" /></Button>
+                        <ToggleButton x:Name="ToolDraw" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Freehand Drawing" Click="ToolDraw_Click"><FontIcon Glyph="&#xEE56;" FontSize="16" /></ToggleButton>
+                        <ToggleButton x:Name="ToolPersp" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="4-Point Perspective" Click="TogglePerspective_Click"><FontIcon Glyph="&#xE7A8;" FontSize="16" /></ToggleButton>
+                        <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Background Removal / Eraser" Click="RemoveBg_Click"><FontIcon Glyph="&#xE75C;" FontSize="16" /></Button>
+                        <ToggleButton x:Name="ToolPan" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Pan Canvas (Space+Drag)" Click="ToolPan_Click"><FontIcon Glyph="&#xE7C2;" FontSize="16" /></ToggleButton>
+
+                        <Rectangle Width="28" Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,4" />
+
+                        <!-- 6 New Photoshop & Canva Tools -->
+                        <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Frames / Clipping Mask (F)" Click="AddFrame_Click"><FontIcon Glyph="&#xE8B9;" FontSize="16" /></Button>
+                        <ToggleButton x:Name="ToolEyedropper" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Eyedropper Color Picker (I)" Click="ToolEyedropper_Click"><FontIcon Glyph="&#xEF3C;" FontSize="16" /></ToggleButton>
+                        <ToggleButton x:Name="ToolCrop" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Crop &amp; Aspect Ratio (C)" Click="ToolCrop_Click"><FontIcon Glyph="&#xE7A8;" FontSize="16" /></ToggleButton>
+                        <ToggleButton x:Name="ToolMagicWand" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Magic Wand Selection (W)" Click="ToolMagicWand_Click"><FontIcon Glyph="&#xE8BE;" FontSize="16" /></ToggleButton>
+                        <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Templates &amp; Brand Kit (B)" Click="OpenTemplates_Click"><FontIcon Glyph="&#xE8F1;" FontSize="16" /></Button>
+                        <Button Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Install Fonts (Google Fonts &amp; Local)" Click="OpenGoogleFonts_Click"><FontIcon Glyph="&#xE8D2;" FontSize="16" /></Button>
+                        <ToggleButton x:Name="ToolPen" Width="40" Height="38" Padding="0" ToolTipService.ToolTip="Pen / Bezier Path (P)" Click="ToolPen_Click"><FontIcon Glyph="&#xE70F;" FontSize="16" /></ToggleButton>
+                    </StackPanel>
+                </ScrollViewer>
             </Border>
 
             <!-- Central Canvas Area -->
@@ -263,8 +289,22 @@
                         BorderThickness="1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock x:Name="FloatingModeLabel" Text="Perspective Mode — Drag green corners" FontSize="12" VerticalAlignment="Center" />
+                        <ComboBox x:Name="FloatingCropRatio" Visibility="Collapsed" Height="28" MinWidth="78" FontSize="11" SelectionChanged="FloatingCropRatio_SelectionChanged">
+                            <ComboBoxItem Content="Free" IsSelected="True" />
+                            <ComboBoxItem Content="1:1" />
+                            <ComboBoxItem Content="4:5" />
+                            <ComboBoxItem Content="16:9" />
+                            <ComboBoxItem Content="9:16" />
+                        </ComboBox>
+                        <StackPanel x:Name="FloatingWandControls" Visibility="Collapsed" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Slider x:Name="WandTolSlider" Width="88" Minimum="2" Maximum="80" Value="24" ToolTipService.ToolTip="Tolerance" />
+                            <ToggleButton x:Name="WandContigToggle" Content="Contig" IsChecked="True" Padding="6,2" FontSize="11" />
+                            <Button Content="Erase" Padding="8,2" FontSize="11" Click="WandErase_Click" />
+                            <Button Content="Extract" Padding="8,2" FontSize="11" Click="WandExtract_Click" />
+                            <Button Content="Clear" Padding="8,2" FontSize="11" Click="WandClear_Click" />
+                        </StackPanel>
                         <Button x:Name="FloatingModeReset" Content="Reset" Padding="8,3" FontSize="11.5" Click="FloatingReset_Click" />
-                        <Button Content="Done" Padding="10,3" FontSize="11.5" Style="{StaticResource AccentButtonStyle}" Click="FloatingDone_Click" />
+                        <Button x:Name="FloatingModeDone" Content="Done" Padding="10,3" FontSize="11.5" Style="{StaticResource AccentButtonStyle}" Click="FloatingDone_Click" />
                     </StackPanel>
                 </Border>
             </Grid>
@@ -298,6 +338,7 @@
                     <Grid Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="36" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="36" />
                         </Grid.RowDefinitions>
@@ -307,8 +348,13 @@
                                 <TextBlock x:Name="LayerCountText" Text="0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                             </Grid>
                         </Border>
-                        <ListView x:Name="LayersList" Grid.Row="1" SelectionMode="Extended" SelectionChanged="LayersList_SelectionChanged" Padding="4" />
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="2" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBox x:Name="LayerSearchBox" Grid.Row="1" Margin="6,5,6,2" Height="26" MinHeight="26" Padding="8,2" FontSize="11.5"
+                                 PlaceholderText="Filter layers..." TextChanged="LayerSearchBox_TextChanged" />
+                        <ListView x:Name="LayersList" Grid.Row="2" SelectionMode="Extended"
+                                  CanDragItems="True" AllowDrop="True" CanReorderItems="True"
+                                  DragItemsCompleted="LayersList_DragItemsCompleted"
+                                  SelectionChanged="LayersList_SelectionChanged" Padding="4" />
+                        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="2" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Button ToolTipService.ToolTip="Move Layer Up" Click="BringForward_Click" Padding="7,4" Background="Transparent" BorderThickness="0"><FontIcon Glyph="&#xE70E;" FontSize="12" /></Button>
                             <Button ToolTipService.ToolTip="Move Layer Down" Click="SendBackward_Click" Padding="7,4" Background="Transparent" BorderThickness="0"><FontIcon Glyph="&#xE70D;" FontSize="12" /></Button>
                             <Button ToolTipService.ToolTip="Group Selected" Click="Group_Click" Padding="7,4" Background="Transparent" BorderThickness="0"><FontIcon Glyph="&#xF168;" FontSize="12" /></Button>

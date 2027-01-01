@@ -47,6 +47,17 @@ public static class BrushShaderBuilder
                 break;
             }
 
+            case BrushKind.SweepGradient:
+            {
+                var stops = NormalizeStops(brush.Stops, opacityMultiplier);
+                var cx = bounds.Left + bounds.Width * brush.RadialCenter.X;
+                var cy = bounds.Top + bounds.Height * brush.RadialCenter.Y;
+                var mat = SKMatrix.CreateRotationDegrees(brush.GradientAngleDegrees, cx, cy);
+                paint.Shader = SKShader.CreateSweepGradient(
+                    new SKPoint(cx, cy), stops.Colors, stops.Positions, SKShaderTileMode.Clamp, 0f, 360f, mat);
+                break;
+            }
+
             case BrushKind.Texture:
             {
                 if (!string.IsNullOrEmpty(brush.Texture.AssetId) && resolveAsset != null)

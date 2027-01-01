@@ -9,7 +9,9 @@ public enum ExportImageFormat
 {
     Png,
     Jpeg,
-    WebP
+    WebP,
+    Ico,
+    Pdf
 }
 
 public sealed class ExportOptions
@@ -18,6 +20,7 @@ public sealed class ExportOptions
     public int Width { get; set; } = 1080;
     public int Height { get; set; } = 1080;
     public int Quality { get; set; } = 95; // 1..100
+    public int Dpi { get; set; } = 96;
     public bool TransparentBackground { get; set; }
     public ColorRgba FallbackBackground { get; set; } = ColorRgba.White;
 }
@@ -26,6 +29,11 @@ public static class ProjectExporter
 {
     public static byte[] RenderToBytes(ProjectDocument doc, ExportOptions options)
     {
+        if (options.Format == ExportImageFormat.Ico)
+            return RenderIcoBytes(doc, options.TransparentBackground);
+        if (options.Format == ExportImageFormat.Pdf)
+            return RenderPdfBytes(doc, options);
+
         int outW = Math.Clamp(options.Width, 16, 16384);
         int outH = Math.Clamp(options.Height, 16, 16384);
 
@@ -99,5 +107,73 @@ public static class ProjectExporter
         };
         using var data = image.Encode(fmt, Math.Clamp(options.Quality, 1, 100));
         return data.ToArray();
+    }
+
+    private static byte[] RenderPdfBytes(ProjectDocument doc, ExportOptions options)
+    {
+        float pageW = Math.Clamp(options.Width, 64, 16384) * 72f / Math.Clamp(options.Dpi, 36, 600);
+        float pageH = Math.Clamp(options.Height, 64, 16384) * 72f / Math.Clamp(options.Dpi, 36, 600);
+        using var ms = new MemoryStream();
+        using (var pdf = SKDocument.CreatePdf(ms, new SKDocumentPdfMetadata
+        {
+            Title = doc.Metadata.Title,
+            Creator = "Imagenid",
+            RasterDpi = Math.Clamp(options.Dpi, 72, 600)
+        }))
+        {
+            var canvas = pdf.BeginPage(pageW, pageH);
+            if (!options.TransparentBackground && doc.Background.IsTransparent)
+                canvas.Clear(options.FallbackBackground.ToSKColor());
+            canvas.Scale(pageW / Math.Max(1, doc.Width), pageH / Math.Max(1, doc.Height));
+            var cloneDoc = doc.CloneStructureOnly();
+            using var renderer = new SceneRenderer();
+            renderer.RenderDocument(canvas, cloneDoc, new RenderOptions { IsExport = true, ShowCheckerboard = false });
+            pdf.EndPage();
+            pdf.Close();
+        }
+        return ms.ToArray();
+    }
+
+    private static byte[] RenderIcoBytes(ProjectDocument doc, bool transparent)
+    {
+        int[] sizes = [16, 32, 48, 64, 128, 256];
+        var pngFrames = new List<(int Size, byte[] Data)>(sizes.Length);
+        foreach (var sz in sizes)
+        {
+            var data = RenderToBytes(doc, new ExportOptions
+            {
+                Format = ExportImageFormat.Png,
+                Width = sz,
+                Height = sz,
+                Quality = 100,
+                TransparentBackground = transparent
+            });
+            pngFrames.Add((sz, data));
+        }
+
+        using var ms = new MemoryStream();
+        using var bw = new BinaryWriter(ms);
+        bw.Write((ushort)0); // reserved
+        bw.Write((ushort)1); // ICO type
+        bw.Write((ushort)pngFrames.Count);
+
+        int offset = 6 + pngFrames.Count * 16;
+        foreach (var (sz, data) in pngFrames)
+        {
+            bw.Write((byte)(sz >= 256 ? 0 : sz));
+            bw.Write((byte)(sz >= 256 ? 0 : sz));
+            bw.Write((byte)0); // palette
+            bw.Write((byte)0); // reserved
+            bw.Write((ushort)1); // planes
+            bw.Write((ushort)32); // bpp
+            bw.Write(data.Length);
+            bw.Write(offset);
+            offset += data.Length;
+        }
+        foreach (var (_, data) in pngFrames)
+            bw.Write(data);
+
+        bw.Flush();
+        return ms.ToArray();
     }
 }

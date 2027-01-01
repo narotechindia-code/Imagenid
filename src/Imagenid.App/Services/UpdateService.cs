@@ -16,7 +16,7 @@ public sealed record AppUpdateInfo(
 
 public static class UpdateService
 {
-    public const string CurrentVersion = "26.12.26";
+    public const string CurrentVersion = "27.01.01";
     public const string RepoOwner = "narotechindia-code";
     public const string RepoName = "Imagenid";
     private const string LatestReleaseUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";

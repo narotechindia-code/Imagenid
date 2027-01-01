@@ -17,6 +17,24 @@ public static class ShapePathBuilder
         var cx = bounds.MidX;
         var cy = bounds.MidY;
 
+        // If this shape is the result of a boolean operation, reconstruct and scale its SVG path data
+        if (!string.IsNullOrWhiteSpace(shape.CombinedSvgPathData))
+        {
+            var svgPath = SKPath.ParseSvgPathData(shape.CombinedSvgPathData);
+            if (svgPath != null && !svgPath.IsEmpty)
+            {
+                var sb = svgPath.TightBounds;
+                if (sb.Width > 0.01f && sb.Height > 0.01f)
+                {
+                    var mat = SKMatrix.CreateScaleTranslation(w / sb.Width, h / sb.Height, l - sb.Left * (w / sb.Width), t - sb.Top * (h / sb.Height));
+                    svgPath.Transform(mat);
+                }
+                path.Dispose();
+                return svgPath;
+            }
+            svgPath?.Dispose();
+        }
+
         switch (shape.Kind)
         {
             case ShapeKind.Rectangle:
@@ -24,8 +42,23 @@ public static class ShapePathBuilder
                 break;
 
             case ShapeKind.RoundedRectangle:
-                var rad = Math.Clamp(shape.CornerRadius, 0f, Math.Min(w, h) * 0.5f);
-                path.AddRoundRect(bounds, rad, rad);
+                if (shape.UsePerCornerRadius)
+                {
+                    float maxR = Math.Min(w, h) * 0.5f;
+                    var rr = new SKRoundRect();
+                    rr.SetRectRadii(bounds, [
+                        new SKPoint(Math.Clamp(shape.CornerTL, 0, maxR), Math.Clamp(shape.CornerTL, 0, maxR)),
+                        new SKPoint(Math.Clamp(shape.CornerTR, 0, maxR), Math.Clamp(shape.CornerTR, 0, maxR)),
+                        new SKPoint(Math.Clamp(shape.CornerBR, 0, maxR), Math.Clamp(shape.CornerBR, 0, maxR)),
+                        new SKPoint(Math.Clamp(shape.CornerBL, 0, maxR), Math.Clamp(shape.CornerBL, 0, maxR))
+                    ]);
+                    path.AddRoundRect(rr);
+                }
+                else
+                {
+                    var rad = Math.Clamp(shape.CornerRadius, 0f, Math.Min(w, h) * 0.5f);
+                    path.AddRoundRect(bounds, rad, rad);
+                }
                 break;
 
             case ShapeKind.Circle:
@@ -176,7 +209,11 @@ public static class ShapePathBuilder
                 break;
 
             case ShapeKind.CustomBezier:
-                if (shape.CustomBezierPoints.Count >= 2)
+                if (shape.BezierNodes.Count >= 2)
+                {
+                    BuildCubicBezierPath(path, shape.BezierNodes, bounds, shape.CloseCustomPath);
+                }
+                else if (shape.CustomBezierPoints.Count >= 2)
                 {
                     var pts = shape.CustomBezierPoints
                         .Select(p => new SKPoint(l + p.X * w, t + p.Y * h))
@@ -192,6 +229,27 @@ public static class ShapePathBuilder
             default:
                 path.AddRect(bounds);
                 break;
+        }
+
+        // Hollow ring / inner cutout support
+        if (shape.RingThicknessNormalized > 0.02f && shape.RingThicknessNormalized < 0.98f)
+        {
+            float insetRatio = Math.Clamp(shape.RingThicknessNormalized, 0.04f, 0.9f) * 0.5f;
+            var inner = SKRect.Create(
+                bounds.Left + bounds.Width * insetRatio,
+                bounds.Top + bounds.Height * insetRatio,
+                Math.Max(2f, bounds.Width * (1f - insetRatio * 2f)),
+                Math.Max(2f, bounds.Height * (1f - insetRatio * 2f)));
+            var saved = shape.RingThicknessNormalized;
+            shape.RingThicknessNormalized = 0f;
+            using var innerPath = BuildPath(shape, inner);
+            shape.RingThicknessNormalized = saved;
+            using var diff = path.Op(innerPath, SKPathOp.Difference);
+            if (diff != null && !diff.IsEmpty)
+            {
+                path.Reset();
+                path.AddPath(diff);
+            }
         }
 
         return path;
@@ -322,5 +380,88 @@ public static class ShapePathBuilder
         }
         path.LineTo(points[^1]);
         if (closed) path.Close();
+    }
+
+    public static void BuildCubicBezierPath(SKPath path, IReadOnlyList<BezierNode> nodes, SKRect bounds, bool closed)
+    {
+        if (nodes.Count == 0) return;
+        float l = bounds.Left, t = bounds.Top, w = bounds.Width, h = bounds.Height;
+        SKPoint Map(float nx, float ny) => new(l + nx * w, t + ny * h);
+
+        path.MoveTo(Map(nodes[0].X, nodes[0].Y));
+        for (int i = 0; i < nodes.Count - 1; i++)
+        {
+            var a = nodes[i];
+            var b = nodes[i + 1];
+            path.CubicTo(
+                Map(a.X + a.OutX, a.Y + a.OutY),
+                Map(b.X + b.InX, b.Y + b.InY),
+                Map(b.X, b.Y));
+        }
+        if (closed && nodes.Count >= 2)
+        {
+            var a = nodes[^1];
+            var b = nodes[0];
+            path.CubicTo(
+                Map(a.X + a.OutX, a.Y + a.OutY),
+                Map(b.X + b.InX, b.Y + b.InY),
+                Map(b.X, b.Y));
+            path.Close();
+        }
+    }
+
+    public static SKPath BuildFramePath(FrameKind kind, SKRect bounds, float cornerRadius)
+    {
+        var path = new SKPath();
+        float w = Math.Max(8f, bounds.Width), h = Math.Max(8f, bounds.Height);
+        float l = bounds.Left, t = bounds.Top, r = bounds.Right, b = bounds.Bottom;
+        float cx = bounds.MidX, cy = bounds.MidY;
+
+        switch (kind)
+        {
+            case FrameKind.Circle:
+                path.AddOval(SKRect.Create(cx - Math.Min(w, h) * 0.5f, cy - Math.Min(w, h) * 0.5f, Math.Min(w, h), Math.Min(w, h)));
+                break;
+            case FrameKind.RoundedArch:
+            {
+                float rad = Math.Min(w * 0.5f, h * 0.5f);
+                var rr = new SKRoundRect();
+                float cr = Math.Clamp(cornerRadius, 0f, Math.Min(w, h) * 0.25f);
+                rr.SetRectRadii(bounds, [new(rad, rad), new(rad, rad), new(cr, cr), new(cr, cr)]);
+                path.AddRoundRect(rr);
+                break;
+            }
+            case FrameKind.Hexagon:
+                AddRegularPolygon(path, bounds, 6, -90f);
+                break;
+            case FrameKind.Star:
+                AddStar(path, bounds, 5, 0.45f);
+                break;
+            case FrameKind.Heart:
+                path.MoveTo(cx, b - h * 0.06f);
+                path.CubicTo(l - w * 0.06f, cy + h * 0.12f, l + w * 0.02f, t - h * 0.02f, cx, t + h * 0.28f);
+                path.CubicTo(r - w * 0.02f, t - h * 0.02f, r + w * 0.06f, cy + h * 0.12f, cx, b - h * 0.06f);
+                path.Close();
+                break;
+            case FrameKind.Diamond:
+                path.MoveTo(cx, t); path.LineTo(r, cy); path.LineTo(cx, b); path.LineTo(l, cy); path.Close();
+                break;
+            case FrameKind.Polaroid:
+                path.AddRect(SKRect.Create(l + w * 0.06f, t + h * 0.05f, w * 0.88f, h * 0.72f));
+                break;
+            case FrameKind.PhoneMockup:
+                path.AddRoundRect(SKRect.Create(l + w * 0.06f, t + h * 0.04f, w * 0.88f, h * 0.92f), Math.Min(w, h) * 0.12f, Math.Min(w, h) * 0.12f);
+                break;
+            case FrameKind.LaptopMockup:
+                path.AddRoundRect(SKRect.Create(l + w * 0.09f, t + h * 0.06f, w * 0.82f, h * 0.74f), 12f, 12f);
+                break;
+            case FrameKind.FilmStrip:
+                path.AddRoundRect(SKRect.Create(l + w * 0.08f, t + h * 0.1f, w * 0.84f, h * 0.8f), 6f, 6f);
+                break;
+            default:
+                path.AddRoundRect(bounds, cornerRadius, cornerRadius);
+                break;
+        }
+        return path;
     }
 }

@@ -29,7 +29,7 @@ public static class ImagenidProjectSerializer
     {
         doc.Metadata.ModifiedUtc = DateTime.UtcNow;
         doc.Metadata.FormatVersion = "1.0";
-        doc.Metadata.AppVersion = "26.12.26";
+        doc.Metadata.AppVersion = "27.01.01";
 
         var dir = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);

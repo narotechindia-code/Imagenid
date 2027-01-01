@@ -117,11 +117,11 @@ public sealed class UndoRedoManager
     }
 
     private static string Serialize(ProjectDocument doc) =>
-        JsonSerializer.Serialize(doc, DocumentJson.Options);
+        JsonSerializer.Serialize(doc, DocumentJson.CompactOptions);
 
     private static ProjectDocument Deserialize(string json, Dictionary<string, (string Extension, byte[] Data)> assets)
     {
-        var doc = JsonSerializer.Deserialize<ProjectDocument>(json, DocumentJson.Options)!;
+        var doc = JsonSerializer.Deserialize<ProjectDocument>(json, DocumentJson.CompactOptions)!;
         doc.Assets = assets;
         return doc;
     }

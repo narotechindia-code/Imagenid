@@ -3,8 +3,11 @@ using System.Text.Json;
 using Imagenid.App.Services;
 using Imagenid.Core.Assets;
 using Imagenid.Core.Export;
+using Imagenid.Core.Geometry;
+using Imagenid.Core.Layout;
 using Imagenid.Core.Model;
 using Imagenid.Core.Serialization;
+using Imagenid.Core.Storage;
 
 namespace Imagenid.App;
 
@@ -484,7 +487,7 @@ public sealed partial class MainWindow
                 if (GetFlt(args, "tolerance") is float tol) img.ChromaKey.Tolerance = tol;
                 if (GetFlt(args, "smoothEdge") is float sm) img.ChromaKey.SmoothEdge = sm;
                 if (GetBool(args, "spillSuppression") is bool sp) img.ChromaKey.SpillSuppression = sp;
-                CanvasControl.Renderer.InvalidateAssetCaches();
+                CanvasControl.Renderer.InvalidateObjectCache(img.Id);
                 CommitChange("MCP remove background");
                 RefreshAll();
                 return new { ok = true };
@@ -529,6 +532,80 @@ public sealed partial class MainWindow
                 var lim = GetInt(args, "limit") ?? 10;
                 var (items, provider) = await ImageSearchService.SearchAsync(q, lim);
                 return new { provider, count = items.Count, results = items };
+            }
+
+            case "object_boolean_op":
+            {
+                var shapes = new List<ShapeObject>();
+                foreach (var el in args.GetProperty("ids").EnumerateArray())
+                    if (el.GetString() is string sid && _doc.FindObjectById(sid) is ShapeObject sh) shapes.Add(sh);
+                var opStr = GetStr(args, "op") ?? "Union";
+                var op = Enum.TryParse<BooleanShapeOp>(opStr, true, out var parsed) ? parsed : BooleanShapeOp.Union;
+                var combined = ShapeBooleanOps.Combine(shapes, op) ?? throw new InvalidOperationException("Boolean op requires 2+ valid shapes.");
+                foreach (var sh in shapes) _doc.RemoveObjectById(sh.Id);
+                _doc.Objects.Add(combined);
+                SelectSingle(combined.Id);
+                CommitChange($"MCP {op} shapes");
+                RefreshAll();
+                return new { id = combined.Id, op = op.ToString() };
+            }
+
+            case "object_copy_style":
+            {
+                var src = _doc.FindObjectById(GetStr(args, "sourceId") ?? "") ?? throw new InvalidOperationException("sourceId not found");
+                var dst = _doc.FindObjectById(GetStr(args, "targetId") ?? "") ?? throw new InvalidOperationException("targetId not found");
+                ApplyCopiedStyle(src, dst, copyTextProps: true);
+                CommitChange("MCP copy style");
+                RefreshAll();
+                return new { ok = true };
+            }
+
+            case "document_magic_resize":
+            {
+                int w = Math.Clamp(GetInt(args, "width") ?? _doc.Width, 64, 8192);
+                int h = Math.Clamp(GetInt(args, "height") ?? _doc.Height, 64, 8192);
+                MagicResizer.ResizeWithReflow(_doc, w, h, true);
+                CommitChange("MCP magic resize");
+                RefreshAll();
+                CanvasControl.FitCanvas();
+                return new { _doc.Width, _doc.Height };
+            }
+
+            case "document_find_replace_text":
+            {
+                var find = GetStr(args, "find") ?? "";
+                var replace = GetStr(args, "replace") ?? "";
+                bool mc = GetBool(args, "matchCase") == true;
+                int changed = ReplaceTextAcrossDocument(find, replace, mc);
+                return new { replacedLayers = changed };
+            }
+
+            case "document_batch_export":
+            {
+                var folder = GetStr(args, "folder") ?? throw new InvalidOperationException("folder is required");
+                Directory.CreateDirectory(folder);
+                var fmtStr = (GetStr(args, "format") ?? "png").ToLowerInvariant();
+                var fmt = fmtStr switch { "jpg" or "jpeg" => ExportImageFormat.Jpeg, "webp" => ExportImageFormat.WebP, _ => ExportImageFormat.Png };
+                string ext = fmt switch { ExportImageFormat.Jpeg => ".jpg", ExportImageFormat.WebP => ".webp", _ => ".png" };
+                (string Name, int W, int H)[] sizes = [("square", 1080, 1080), ("landscape", 1920, 1080), ("story", 1080, 1920), ("portrait", 1080, 1350)];
+                var files = new List<string>();
+                foreach (var (sn, w, h) in sizes)
+                {
+                    var d = MagicResizer.CloneAndReflow(_doc, w, h, sn);
+                    var p = Path.Combine(folder, $"{_doc.Metadata.Title}_{sn}{ext}");
+                    ProjectExporter.ExportToFile(d, new ExportOptions { Format = fmt, Width = w, Height = h, Quality = 92 }, p);
+                    files.Add(p);
+                }
+                return new { exported = files };
+            }
+
+            case "text_style_save":
+            {
+                if (_doc.FindObjectById(GetStr(args, "id") ?? "") is not TextObject txt) throw new InvalidOperationException("Text object not found");
+                var nameStr = GetStr(args, "name") ?? "Custom Style";
+                var json = JsonSerializer.Serialize<SceneObject>(txt, DocumentJson.CompactOptions);
+                App.Database.SaveTextStyle(new SavedTextStyleItem(Guid.NewGuid().ToString("N")[..10], nameStr, json, DateTime.UtcNow));
+                return new { saved = nameStr };
             }
 
             default:

@@ -4,9 +4,9 @@
     <Product>Imagenid</Product>
     <Authors>NaroTech Studio</Authors>
     <Copyright>Copyright © 2026 NaroTech Studio</Copyright>
-    <Version>26.12.26</Version>
-    <AssemblyVersion>26.12.26.0</AssemblyVersion>
-    <FileVersion>26.12.26.0</FileVersion>
+    <Version>27.01.01</Version>
+    <AssemblyVersion>27.01.01.0</AssemblyVersion>
+    <FileVersion>27.01.01.0</FileVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>

@@ -61,7 +61,13 @@ public sealed class ImagenidMcpServer : IDisposable
         new("drawing_add_stroke", "Add a smooth vector drawing stroke (Pen, Brush, Neon, Dashed, Eraser) onto the canvas.", """{"type":"object","properties":{"mode":{"type":"string","enum":["Pen","Brush","Neon","Dashed","Eraser"]},"colorHex":{"type":"string"},"width":{"type":"number"},"opacity":{"type":"number"},"points":{"type":"array","items":{"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"}}}}},"required":["points"]}"""),
         new("history_undo", "Undo the last action on the active tab.", """{"type":"object","properties":{}}"""),
         new("history_redo", "Redo the last undone action on the active tab.", """{"type":"object","properties":{}}"""),
-        new("search_images", "Search web images (Google Custom Search API when configured, or Wikimedia Commons fallback).", """{"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer"}},"required":["query"]}""")
+        new("search_images", "Search web images (Google Custom Search API when configured, or Wikimedia Commons fallback).", """{"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer"}},"required":["query"]}"""),
+        new("object_boolean_op", "Combine 2+ shape objects using Union, Subtract, Intersect, or Xor.", """{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"}},"op":{"type":"string","enum":["Union","Subtract","Intersect","Xor"]}},"required":["ids","op"]}"""),
+        new("object_copy_style", "Copy visual style from one object and apply it to another.", """{"type":"object","properties":{"sourceId":{"type":"string"},"targetId":{"type":"string"}},"required":["sourceId","targetId"]}"""),
+        new("document_magic_resize", "Resize canvas and proportionally reflow/scale all layers.", """{"type":"object","properties":{"width":{"type":"integer"},"height":{"type":"integer"}},"required":["width","height"]}"""),
+        new("document_find_replace_text", "Find and replace text across all text layers.", """{"type":"object","properties":{"find":{"type":"string"},"replace":{"type":"string"},"matchCase":{"type":"boolean"}},"required":["find","replace"]}"""),
+        new("document_batch_export", "Batch export active design to standard social sizes into a folder.", """{"type":"object","properties":{"folder":{"type":"string"},"format":{"type":"string","enum":["png","jpeg","webp"]}},"required":["folder"]}"""),
+        new("text_style_save", "Save a text object's visual style as a named custom preset.", """{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"}},"required":["id","name"]}""")
     ];
 
     public ImagenidMcpServer(DispatcherQueue uiQueue, Func<string, JsonElement, Task<object?>> toolHandler)

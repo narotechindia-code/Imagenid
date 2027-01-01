@@ -13,6 +13,7 @@ public static class SettingsDialog
         XamlRoot xamlRoot,
         ImagenidMcpServer mcp,
         Action<string> onThemeChanged,
+        Action<string>? onQualityChanged = null,
         int initialTab = 0)
     {
         var pivot = new Pivot { Width = 640, Height = 460 };
@@ -30,6 +31,29 @@ public static class SettingsDialog
                 App.Database.SetPreference("theme", t);
                 onThemeChanged(t);
             }
+        };
+
+        var qualityCombo = new ComboBox { Header = "Preview Quality & Performance", HorizontalAlignment = HorizontalAlignment.Stretch };
+        qualityCombo.Items.Add("Auto (Recommended)");
+        qualityCombo.Items.Add("Balanced (Faster)");
+        qualityCombo.Items.Add("High Quality");
+        var savedQuality = App.Database.GetPreference("render_quality", "Auto");
+        qualityCombo.SelectedIndex = savedQuality switch
+        {
+            "Balanced" => 1,
+            "HighQuality" => 2,
+            _ => 0
+        };
+        qualityCombo.SelectionChanged += (_, _) =>
+        {
+            var mode = qualityCombo.SelectedIndex switch
+            {
+                1 => "Balanced",
+                2 => "HighQuality",
+                _ => "Auto"
+            };
+            App.Database.SetPreference("render_quality", mode);
+            onQualityChanged?.Invoke(mode);
         };
 
         var autoSaveBox = new NumberBox
@@ -110,6 +134,7 @@ public static class SettingsDialog
         updateStack.Children.Add(checkUpdateBtn);
 
         general.Children.Add(themeCombo);
+        general.Children.Add(qualityCombo);
         general.Children.Add(autoSaveBox);
         general.Children.Add(dataCard);
         general.Children.Add(updateCard);

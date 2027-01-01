@@ -142,4 +142,28 @@ public static class BackgroundRemover
         var py = (int)Math.Clamp(normalizedY * (bitmap.Height - 1), 0, bitmap.Height - 1);
         return bitmap.GetPixel(px, py);
     }
+
+    public static ColorRgba AutoDetectCornerColor(SKBitmap bitmap)
+    {
+        int w = bitmap.Width, h = bitmap.Height;
+        int pad = Math.Clamp(Math.Min(w, h) / 24, 1, 12);
+        var samples = new List<SKColor>(16);
+        (int X, int Y)[] corners =
+        [
+            (0, 0), (pad, 0), (0, pad),
+            (w - 1, 0), (w - 1 - pad, 0), (w - 1, pad),
+            (0, h - 1), (pad, h - 1), (0, h - 1 - pad),
+            (w - 1, h - 1), (w - 1 - pad, h - 1), (w - 1, h - 1 - pad)
+        ];
+        foreach (var (cx, cy) in corners)
+        {
+            var c = bitmap.GetPixel(Math.Clamp(cx, 0, w - 1), Math.Clamp(cy, 0, h - 1));
+            if (c.Alpha > 200) samples.Add(c);
+        }
+        if (samples.Count == 0) return ColorRgba.White;
+        byte r = (byte)samples.OrderBy(c => c.Red).ElementAt(samples.Count / 2).Red;
+        byte g = (byte)samples.OrderBy(c => c.Green).ElementAt(samples.Count / 2).Green;
+        byte b = (byte)samples.OrderBy(c => c.Blue).ElementAt(samples.Count / 2).Blue;
+        return new ColorRgba(r, g, b, 255);
+    }
 }

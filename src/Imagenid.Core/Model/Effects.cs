@@ -22,11 +22,32 @@ public sealed class InnerShadowEffect
     public float OffsetY { get; set; } = 2f;
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum StrokeJoinKind
+{
+    Round,
+    Miter,
+    Bevel
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum StrokeCapKind
+{
+    Round,
+    Butt,
+    Square
+}
+
 public sealed class StrokeEffect
 {
     public bool Enabled { get; set; }
     public float Width { get; set; } = 4f;
     public BrushDefinition Fill { get; set; } = BrushDefinition.Solid(new ColorRgba(0, 0, 0, 255));
+    public StrokeJoinKind Join { get; set; } = StrokeJoinKind.Round;
+    public StrokeCapKind Cap { get; set; } = StrokeCapKind.Round;
+    public bool Dashed { get; set; }
+    public float DashLength { get; set; } = 12f;
+    public float DashGap { get; set; } = 8f;
 }
 
 public sealed class EmbossEffect
@@ -140,7 +161,13 @@ public enum ImageFilterPreset
     Dramatic,
     Fade,
     Sepia,
-    Invert
+    Invert,
+    Cyberpunk,
+    GoldenHour,
+    Matte,
+    Polaroid,
+    DuotoneNeon,
+    Sketch
 }
 
 public sealed class ImageAdjustments
@@ -151,6 +178,16 @@ public sealed class ImageAdjustments
     public float Hue { get; set; } = 0f;          // -180..180
     public float Temperature { get; set; } = 0f;  // -100..100
     public float Exposure { get; set; } = 0f;     // -100..100
+    public float Highlights { get; set; } = 0f;   // -100..100
+    public float Shadows { get; set; } = 0f;      // -100..100
+    public float Clarity { get; set; } = 0f;      // 0..100
+    public float Grain { get; set; } = 0f;        // 0..100
+    public float Pixelate { get; set; } = 0f;     // 0..100
+    public float ChromaticAberration { get; set; } = 0f; // 0..100
+    public bool DuotoneEnabled { get; set; }
+    public ColorRgba DuotoneDark { get; set; } = new(18, 22, 64, 255);
+    public ColorRgba DuotoneLight { get; set; } = new(244, 114, 182, 255);
+    public bool HalftoneEnabled { get; set; }
     public float Vignette { get; set; } = 0f;     // 0..100
     public float Blur { get; set; } = 0f;         // 0..50
     public float Sharpen { get; set; } = 0f;      // 0..100

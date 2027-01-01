@@ -55,6 +55,24 @@ public static class ColorFilterBuilder
             case ImageFilterPreset.Invert:
                 m = Concat(m, InvertMatrix());
                 break;
+            case ImageFilterPreset.Cyberpunk:
+                contrast += 28; saturation += 42; hue += 18; temperature -= 28;
+                break;
+            case ImageFilterPreset.GoldenHour:
+                temperature += 44; exposure += 12; saturation += 22; contrast += 10;
+                break;
+            case ImageFilterPreset.Matte:
+                contrast -= 26; brightness += 12; saturation -= 14;
+                break;
+            case ImageFilterPreset.Polaroid:
+                contrast += 12; temperature += 16; saturation -= 10;
+                m = Concat(m, [1.05f, 0, 0, 0, 0.02f, 0, 1.02f, 0, 0, 0.01f, 0, 0, 0.92f, 0, 0.03f, 0, 0, 0, 1, 0]);
+                break;
+            case ImageFilterPreset.DuotoneNeon:
+                return CreateDuotone(new ColorRgba(24, 16, 72), new ColorRgba(236, 72, 153));
+            case ImageFilterPreset.Sketch:
+                saturation = -100; contrast += 65; brightness += 14;
+                break;
         }
 
         // Exposure (multiplicative gain)
@@ -126,6 +144,20 @@ public static class ColorFilterBuilder
             ]);
         }
 
+        return SKColorFilter.CreateColorMatrix(m);
+    }
+
+    public static SKColorFilter CreateDuotone(ColorRgba dark, ColorRgba light)
+    {
+        float dr = dark.R / 255f, dg = dark.G / 255f, db = dark.B / 255f;
+        float lr = (light.R - dark.R) / 255f, lg = (light.G - dark.G) / 255f, lb = (light.B - dark.B) / 255f;
+        float[] m =
+        [
+            0.2126f * lr, 0.7152f * lr, 0.0722f * lr, 0, dr,
+            0.2126f * lg, 0.7152f * lg, 0.0722f * lg, 0, dg,
+            0.2126f * lb, 0.7152f * lb, 0.0722f * lb, 0, db,
+            0, 0, 0, 1, 0
+        ];
         return SKColorFilter.CreateColorMatrix(m);
     }
 
